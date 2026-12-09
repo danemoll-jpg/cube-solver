@@ -98,3 +98,4 @@ main.camera { padding-top: 8px; }
 .found svg { flex: none; }
 .found p { margin: 0; }
 .found.big { flex-direction: column; text-align: center; font-size: 18px; padding: 18px 14px; }
+.version { text-align: center; color: var(--muted); font-size: 12px; margin-top: 24px; }
