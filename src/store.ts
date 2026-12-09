@@ -30,9 +30,27 @@ export type Mode = "full" | "2look";
 export const getMode = (puzzle: string) => get<Mode>(`mode.${puzzle}`, "full");
 export const setMode = (puzzle: string, m: Mode) => set(`mode.${puzzle}`, m);
 
-export interface Photo { data: string; at: number }
-export const getPhoto = (puzzle: string) => get<Photo | null>(`photo.${puzzle}`, null);
-export const setPhoto = (puzzle: string, p: Photo | null) => set(`photo.${puzzle}`, p);
+/**
+ * The last photo reading (3x3): both photos (small JPEGs), the colour samples
+ * and camera fits (so a misread can be looked into later: "Share what the
+ * app saw"), and any sticker colours Dan corrected by tapping.
+ */
+export interface SavedRead {
+  at: number;
+  photos: [string, string];
+  live: boolean;
+  samples: { 1: Record<number, [number, number, number]>; 2: Record<number, [number, number, number]> };
+  cams: [unknown, unknown];
+  alignScores: [number, number];
+  fixed: Record<number, string>;
+}
+export const getRead = () => get<SavedRead | null>("read.3x3", null);
+export const setRead = (r: SavedRead | null) => set("read.3x3", r);
+
+/** What the photos said, shown as a note on the step they led to. */
+export interface Found { route: string; text: string; at: number; extra?: string }
+export const getFound = () => get<Found | null>("found", null);
+export const setFound = (f: Found | null) => set("found", f);
 
 export const getSlow = () => get<boolean>("slow", false);
 export const setSlow = (v: boolean) => set("slow", v);

@@ -31,6 +31,8 @@ export interface Stage {
   id: string;
   /** Small label only (e.g. "OLL"). */
   label: string;
+  /** Short plain-words name for the screen title (e.g. "Yellow top"). */
+  title: string;
   /** Plain words under the stage picture: what the cube looks like. */
   looksLike: string;
   /** Plain words on the reminder card: what this step does. */

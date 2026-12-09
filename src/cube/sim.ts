@@ -170,3 +170,18 @@ export function simplifyAlg(alg: string): string {
   }
   return out.map(moveToString).join(" ");
 }
+
+/**
+ * Turn the whole cube (x/y/z moves) and rename the colours with it, so the
+ * same physical situation is described as if the turned cube were held in
+ * the standard way. Used to look at another F2L slot as if it were front-right.
+ */
+export function turnAndRename(s: State, rotation: string): State {
+  const moved = applyAlg(solved(), rotation);
+  const k = (p: Vec, n: Vec) => `${p.join(",")}|${n.join(",")}`;
+  const ren = new Map(moved.map((t) => [k(t.home, t.homeN), t]));
+  return applyAlg(s, rotation).map((t) => {
+    const r = ren.get(k(t.home, t.homeN))!;
+    return { ...t, home: r.pos, homeN: r.n };
+  });
+}

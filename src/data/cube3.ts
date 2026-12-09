@@ -6,16 +6,18 @@
 // correct (`npm test` checks every alg).
 import type { AlgCase, Puzzle } from "./types";
 
+// The shape name ("Sune", "Fish", ...) is cube jargon, so it only goes in the
+// small grey label; the main text stays plain.
 const oll = (n: number, family: string, algs: string[]): AlgCase => ({
   id: `oll-${n}`,
-  label: `OLL ${n}`,
-  hint: `${family}. Turn the top until it matches the picture.`,
+  label: `OLL ${n} · ${family}`,
+  hint: "Turn the top until the yellow matches the picture, then do the moves.",
   algs,
 });
 const pll = (name: string, hint: string, algs: string[]): AlgCase => ({
   id: `pll-${name.toLowerCase()}`,
   label: `${name}-perm`,
-  hint: `${hint}. Hold it like the picture.`,
+  hint: `${hint}. Turn the top so it matches the picture, then do the moves.`,
   algs,
 });
 
@@ -80,27 +82,27 @@ const OLL: AlgCase[] = [
 ];
 
 const PLL: AlgCase[] = [
-  pll("Aa", "Only corners move: three corners cycle", ["x R' U R' D2 R U' R' D2 R2 x'"]),
-  pll("Ab", "Only corners move: three corners cycle (the other way)", ["x R2 D2 R U R' D2 R U' R x'"]),
-  pll("E", "Only corners move; no headlights anywhere", ["x' R U' R' D R U R' D' R U R' D R U' R' D' x"]),
-  pll("F", "Headlights on one side, a full bar of three on the other", ["R' U' F' R U R' U' R' F R2 U' R' U' R U R' U R"]),
-  pll("Ga", "Headlights on one side; one matching corner-edge pair", ["R2 U R' U R' U' R U' R2 U' D R' U R D'"]),
-  pll("Gb", "Headlights on one side; one matching corner-edge pair", ["R' U' R U D' R2 U R' U R U' R U' R2 D"]),
-  pll("Gc", "Headlights on one side; one matching corner-edge pair", ["R2 U' R U' R U R' U R2 U D' R U' R' D"]),
-  pll("Gd", "Headlights on one side; one matching corner-edge pair", ["R U R' U' D R2 U' R U' R' U R' U R2 D'"]),
-  pll("H", "Only edges move: swap opposite edges", ["M2 U M2 U2 M2 U M2"]),
-  pll("Ja", "A bar of three on one side", ["R' U L' U2 R U' R' U2 R L"]),
-  pll("Jb", "A bar of three on one side (mirror)", ["R U R' F' R U R' U' R' F R2 U' R'"]),
-  pll("Na", "No headlights; two bars facing each other", ["R U R' U R U R' F' R U R' U' R' F R2 U' R' U2 R U' R'"]),
-  pll("Nb", "No headlights; two bars facing each other (mirror)", ["R' U R U' R' F' U' F R U R' F R' F' R U' R"]),
-  pll("Ra", "Headlights on one side, with a matching pair next to them", ["R U' R' U' R U R D R' U' R D' R' U2 R'"]),
-  pll("Rb", "Headlights on one side, with a matching pair next to them (mirror)", ["R2 F R U R U' R' F' R U2 R' U2 R"]),
-  pll("T", "Headlights on one side, a bar across the middle", ["R U R' U' R' F R2 U' R' U' R U R' F'"]),
-  pll("Ua", "Only edges move: three edges cycle", ["M2 U M U2 M' U M2"]),
-  pll("Ub", "Only edges move: three edges cycle (other way)", ["M2 U' M U2 M' U' M2"]),
-  pll("V", "No headlights; one diagonal bar", ["R' U R' U' y R' F' R2 U' R' U R' F R F"]),
-  pll("Y", "No headlights; corners swap across", ["F R U' R' U' R U R' F' R U R' U' R' F R F'"]),
-  pll("Z", "Only edges move: swap two pairs of neighbours", ["M' U M2 U M2 U M' U2 M2"]),
+  pll("Aa", "Only three corners need to move round", ["x R' U R' D2 R U' R' D2 R2 x'"]),
+  pll("Ab", "Only three corners need to move round (the other way)", ["x R2 D2 R U R' D2 R U' R x'"]),
+  pll("E", "Only corners need to move; no side has matching corners", ["x' R U' R' D R U R' D' R U R' D R U' R' D' x"]),
+  pll("F", "Matching corners on one side, a full row of three on the opposite side", ["R' U' F' R U R' U' R' F R2 U' R' U' R U R' U R"]),
+  pll("Ga", "Matching corners on one side, plus one corner and edge that match", ["R2 U R' U R' U' R U' R2 U' D R' U R D'"]),
+  pll("Gb", "Matching corners on one side, plus one corner and edge that match", ["R' U' R U D' R2 U R' U R U' R U' R2 D"]),
+  pll("Gc", "Matching corners on one side, plus one corner and edge that match", ["R2 U' R U' R U R' U R2 U D' R U' R' D"]),
+  pll("Gd", "Matching corners on one side, plus one corner and edge that match", ["R U R' U' D R2 U' R U' R' U R' U R2 D'"]),
+  pll("H", "Only edges need to move: swap opposite edges", ["M2 U M2 U2 M2 U M2"]),
+  pll("Ja", "A full row of three on one side", ["R' U L' U2 R U' R' U2 R L"]),
+  pll("Jb", "A full row of three on one side (mirror)", ["R U R' F' R U R' U' R' F R2 U' R'"]),
+  pll("Na", "No side has matching corners; two rows of two facing each other", ["R U R' U R U R' F' R U R' U' R' F R2 U' R' U2 R U' R'"]),
+  pll("Nb", "No side has matching corners; two rows of two facing each other (mirror)", ["R' U R U' R' F' U' F R U R' F R' F' R U' R"]),
+  pll("Ra", "Matching corners on one side, with a matching corner and edge next to them", ["R U' R' U' R U R D R' U' R D' R' U2 R'"]),
+  pll("Rb", "Matching corners on one side, with a matching corner and edge next to them (mirror)", ["R2 F R U R U' R' F' R U2 R' U2 R"]),
+  pll("T", "Matching corners on one side, a row of three across the middle", ["R U R' U' R' F R2 U' R' U' R U R' F'"]),
+  pll("Ua", "Only three edges need to move round", ["M2 U M U2 M' U M2"]),
+  pll("Ub", "Only three edges need to move round (the other way)", ["M2 U' M U2 M' U' M2"]),
+  pll("V", "No side has matching corners; one row of two", ["R' U R' U' y R' F' R2 U' R' U R' F R F"]),
+  pll("Y", "No side has matching corners; two corners swap across", ["F R U' R' U' R U R' F' R U R' U' R' F R F'"]),
+  pll("Z", "Only edges need to move: swap two pairs next to each other", ["M' U M2 U M2 U M' U2 M2"]),
 ];
 
 // Found with `npm run gen:f2l` (short, built from R U R' / F' U F style
@@ -157,7 +159,7 @@ const F2L_ALGS = [
 const F2L: AlgCase[] = F2L_ALGS.map((a, i) => ({
   id: `f2l-${i + 1}`,
   label: `F2L ${i + 1}`,
-  hint: "Hold the empty slot at front-right, match the picture, then do the moves.",
+  hint: "Hold the empty gap at the front, on the right. Turn the top until it matches the picture, then do the moves.",
   algs: [a],
 }));
 
@@ -173,23 +175,25 @@ export const cube3: Puzzle = {
     {
       id: "cross",
       label: "Cross",
-      looksLike: "Bottom (turn it over to look): the white cross isn't finished",
-      goal: "Make a white cross on the bottom, with each edge matching its side centre.",
+      title: "White cross",
+      looksLike: "Turn it over: the white cross on the bottom isn't finished",
+      goal: "Make a white cross on the bottom, each white edge matching the middle colour next to it.",
       picture: { setup: "F R' D2 L", view: "bottom", mask: "cross" },
       modes: ["full", "2look"],
       tips: [
         "Hold white on the bottom (or solve it on top and flip it over).",
-        "Find a white edge. Turn the top until its other colour sits above the matching centre, then turn that side twice (F2) to bring it down.",
+        "Find a white edge. Turn the top until its other colour sits above the matching middle sticker, then turn that side twice to bring it down.",
         "White edge on the top but white sticker facing sideways? Turn that side once, then fix the edge you moved.",
         "White edge stuck in the middle layer? Turn the bottom so no finished edge is in the way, then turn the side to drop it in.",
-        "Check: each white edge's side colour matches the centre next to it.",
+        "Check: each white edge's other colour matches the middle sticker next to it.",
       ],
     },
     {
       id: "f2l",
       label: "F2L",
-      looksLike: "Cross done; side slots not all filled",
-      goal: "Pair one corner with its edge and drop the pair into its slot.",
+      title: "Bottom two rows",
+      looksLike: "White cross done; gaps left in the bottom two rows",
+      goal: "Join a corner to its edge piece and put them into their gap together.",
       picture: { setup: "R U' R' U F' U2 F", view: "iso", mask: "f2l" },
       modes: ["full", "2look"],
       caseView: "iso",
@@ -200,7 +204,8 @@ export const cube3: Puzzle = {
     {
       id: "oll",
       label: "OLL",
-      looksLike: "Bottom two layers done; top not all yellow",
+      title: "Yellow top",
+      looksLike: "Bottom two rows done; top not all yellow",
       goal: "Make the whole top yellow (the sides don't need to match yet).",
       picture: { setup: "F U R U' R' F'", view: "ll", mask: "oll" },
       modes: ["full"],
@@ -212,7 +217,8 @@ export const cube3: Puzzle = {
     {
       id: "oll-eo",
       label: "2-look OLL: cross",
-      looksLike: "Bottom two layers done; no yellow cross on top yet",
+      title: "Yellow cross",
+      looksLike: "Bottom two rows done; no yellow cross on top yet",
       goal: "Make a yellow cross on top (corners can be anything).",
       picture: { setup: "F U R U' R' F'", view: "ll", mask: "eo" },
       modes: ["2look"],
@@ -220,13 +226,14 @@ export const cube3: Puzzle = {
       caseMask: "eo",
       cases: [
         { id: "eo-line", label: "Line", hint: "Hold the line left-to-right.", algs: ["F R U R' U' F'"] },
-        { id: "eo-l", label: "L-shape", hint: "Hold the L at the back and left.", algs: ["f R U R' U' f'"] },
-        { id: "eo-dot", label: "Dot", hint: "No yellow edges: do the line move, then the L move.", algs: ["F R U R' U' F' f R U R' U' f'"] },
+        { id: "eo-l", label: "L-shape", hint: "Hold the two yellow edges at the back and on the left.", algs: ["f R U R' U' f'"] },
+        { id: "eo-dot", label: "Dot", hint: "No yellow edges on top: these moves make the line, then the cross.", algs: ["F R U R' U' F' f R U R' U' f'"] },
       ],
     },
     {
       id: "oll-co",
       label: "2-look OLL: corners",
+      title: "Yellow corners",
       looksLike: "Yellow cross on top; some corners not yellow",
       goal: "Make the yellow corners face up.",
       picture: { setup: "R U2 R' U' R U' R'", view: "ll", mask: "oll" },
@@ -238,6 +245,7 @@ export const cube3: Puzzle = {
     {
       id: "pll",
       label: "PLL",
+      title: "Match the sides",
       looksLike: "Top all yellow; sides don't match yet",
       goal: "Move the top pieces so every side matches.",
       picture: { setup: "R U R' U' R' F R2 U' R' U' R U R' F'", view: "ll", mask: "pll" },
@@ -250,6 +258,7 @@ export const cube3: Puzzle = {
     {
       id: "pll-cp",
       label: "2-look PLL: corners",
+      title: "Match the corners",
       looksLike: "Top all yellow; corners don't match on every side",
       goal: "Get the top corners matching on every side (edges later).",
       picture: { setup: "x R' U R' D2 R U' R' D2 R2 x'", view: "ll", mask: "pll-corners" },
@@ -257,13 +266,14 @@ export const cube3: Puzzle = {
       caseView: "ll",
       caseMask: "pll-corners",
       cases: [
-        { ...PLL.find((c) => c.id === "pll-aa")!, id: "cp-adjacent", hint: "Headlights on one side: hold them at the back." },
-        { ...PLL.find((c) => c.id === "pll-y")!, id: "cp-diagonal", hint: "No headlights anywhere: any side." },
+        { ...PLL.find((c) => c.id === "pll-aa")!, id: "cp-adjacent", hint: "Two matching corners on one side: hold that side at the back." },
+        { ...PLL.find((c) => c.id === "pll-y")!, id: "cp-diagonal", hint: "No side has matching corners: hold it any way round." },
       ],
     },
     {
       id: "pll-ep",
       label: "2-look PLL: edges",
+      title: "Match the edges",
       looksLike: "Corners match on every side; some edges don't",
       goal: "Move the top edges so every side matches.",
       picture: { setup: "M2 U M U2 M' U M2", view: "ll", mask: "pll" },

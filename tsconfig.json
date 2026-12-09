@@ -11,5 +11,6 @@
     "isolatedModules": true,
     "noEmit": true
   },
-  "include": ["src", "scripts/*.ts"]
+  "include": ["src", "scripts/*.ts"],
+  "exclude": ["scripts/make-test-photos.ts"]
 }

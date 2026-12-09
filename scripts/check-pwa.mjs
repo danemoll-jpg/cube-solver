@@ -5,7 +5,7 @@ const out = process.argv[2];
 const browser = await chromium.launch({ executablePath: "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe", headless: true, args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"] });
 const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
 const page = await ctx.newPage();
-const base = "http://localhost:4173/";
+const base = process.env.BASE ?? "http://127.0.0.1:4173/";
 const result = {};
 await page.goto(base);
 await page.evaluate(() => navigator.serviceWorker.ready);

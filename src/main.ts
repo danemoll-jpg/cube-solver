@@ -7,6 +7,12 @@ import { findPuzzle, LATER, PUZZLES } from "./data";
 import type { AlgCase, Puzzle, Stage, View } from "./data/types";
 import * as store from "./store";
 import { mountPlayer } from "./ui/player";
+import { stopCamera } from "./ui/camera";
+import * as flow from "./ui/readflow";
+const foundNote = flow.foundNote;
+
+/** The picture list for a puzzle (the 3x3's first screen is "show me your cube"). */
+const listRoute = (p: Puzzle) => (p.id === "3x3" ? "/3x3/pick" : `/${p.id}`);
 
 registerSW({ immediate: true });
 
@@ -45,9 +51,9 @@ function groupsFor(st: Stage): Group[] | null {
         : {
             "top-white-side": { text: "Both on top, white facing a side", mask: "f2l-pair" },
             "top-white-up": { text: "Both on top, white facing up", mask: "f2l-pair" },
-            "corner-top-edge-slot": { text: "Corner on top, edge already in the slot", mask: "f2l-pair" },
-            "corner-slot-edge-top": { text: "Corner in the slot, edge on top", mask: "f2l-pair" },
-            "both-slot": { text: "Both in the slot, but wrong", mask: "f2l-pair" },
+            "corner-top-edge-slot": { text: "Corner on top, edge already in the gap", mask: "f2l-pair" },
+            "corner-slot-edge-top": { text: "Corner in the gap, edge on top", mask: "f2l-pair" },
+            "both-slot": { text: "Both in the gap, but the wrong way", mask: "f2l-pair" },
           };
   const keyOf = (c: AlgCase) => {
     const s = caseState(c.algs[0]);
@@ -83,21 +89,6 @@ function pinnedBanner(route: string) {
   return `<div class="banner">You pinned this step (${esc(when)}). <a href="#/" data-unpin>Start over</a></div>`;
 }
 
-function photoBlock(p: Puzzle, compact = false) {
-  const ph = store.getPhoto(p.id);
-  if (ph) {
-    const when = new Date(ph.at).toLocaleString([], { weekday: "short", hour: "2-digit", minute: "2-digit" });
-    return `<div class="photo ${compact ? "compact" : ""}">
-      <img src="${ph.data}" alt="Your photo of the cube">
-      <div><small>Your photo · ${esc(when)}</small>
-      ${compact ? "" : `<label class="chip">📷 Retake<input type="file" accept="image/*" capture="environment" data-photo="${p.id}" hidden></label>
-      <button type="button" class="chip" data-delphoto="${p.id}">Remove</button>`}</div></div>`;
-  }
-  if (compact) return "";
-  return `<div class="photo empty"><label class="btn">📷 Take a photo of your cube<input type="file" accept="image/*" capture="environment" data-photo="${p.id}" hidden></label>
-    <small>Optional — keeps a picture of where you stopped.</small></div>`;
-}
-
 // ---------- screens ----------
 function home() {
   const puzzles = PUZZLES.map(
@@ -120,18 +111,18 @@ function laterIcon(kind: string) {
 }
 
 function whereAmI(p: Puzzle) {
-  const route = `/${p.id}`;
+  const route = listRoute(p);
   const mode = store.getMode(p.id);
   const toggle = p.hasTwoLook
-    ? `<div class="seg" role="group" aria-label="Last layer algs">
-        <button type="button" data-mode="full" aria-pressed="${mode === "full"}">Full OLL/PLL</button>
-        <button type="button" data-mode="2look" aria-pressed="${mode === "2look"}">2-look (fewer algs)</button></div>`
+    ? `<div class="seg" role="group" aria-label="How you finish the top">
+        <button type="button" data-mode="full" aria-pressed="${mode === "full"}">Top in one go<small>more moves to remember</small></button>
+        <button type="button" data-mode="2look" aria-pressed="${mode === "2look"}">Top in two goes<small>fewer moves to remember</small></button></div>`
     : "";
   const stages = stagesFor(p)
     .map((st) => `<a class="row" href="#/${p.id}/${st.id}">${stagePic(p, st)}<span>${esc(st.looksLike)}<small>${esc(st.label)}</small></span></a>`)
     .join("");
-  return `${header(p.name, "/", route)}<main>${pinnedBanner(route)}${photoBlock(p)}
-    <p class="lead">Which looks most like your cube?</p><div class="rows">${stages}</div>${toggle}</main>`;
+  return `${header(p.name, p.id === "3x3" ? "/3x3" : "/", route)}<main>${pinnedBanner(route)}
+    <p class="lead">Which picture looks most like your cube?</p><div class="rows">${stages}</div>${toggle}</main>`;
 }
 
 function stageScreen(p: Puzzle, st: Stage) {
@@ -140,24 +131,24 @@ function stageScreen(p: Puzzle, st: Stage) {
   const groups = groupsFor(st);
   if (groups) {
     const rows = groups
-      .map((g) => `<a class="row" href="#${route}/g/${g.id}">${casePic(p, st, g.cases[0], 96, g.mask)}<span>${esc(g.text)}<small>${g.cases.length} cases</small></span></a>`)
+      .map((g) => `<a class="row" href="#${route}/g/${g.id}">${casePic(p, st, g.cases[0], 96, g.mask)}<span>${esc(g.text)}<small>${g.cases.length} pictures</small></span></a>`)
       .join("");
     const q = st.grouping === "f2l-place"
-      ? "Find the corner and edge for the front-right slot. Where are they?"
+      ? "Find the corner and edge that belong in the gap at the front, on the right. Where are they?"
       : st.grouping === "pll-headlights"
-        ? "Look at the two top corners on each side. Do they match?"
+        ? "Look at the two top corners on each side. Are they the same colour?"
         : "Look at the top. What shape do the yellow edges make?";
-    return `${header(st.label, `/${p.id}`, route)}<main>${pinnedBanner(route)}<p class="lead">${esc(q)}</p><div class="rows">${rows}</div></main>`;
+    return `${header(st.title, listRoute(p), route)}<main>${pinnedBanner(route)}<p class="lead">${esc(q)}</p><div class="rows">${rows}</div></main>`;
   }
-  return caseGrid(p, st, st.cases, route, `/${p.id}`);
+  return caseGrid(p, st, st.cases, route, listRoute(p));
 }
 
 function caseGrid(p: Puzzle, st: Stage, cases: AlgCase[], route: string, back: string) {
-  const turn = st.caseView === "ll" ? "Turn the top until one of these matches, then tap it." : "Turn the top until one of these matches, then tap it. (Front-right slot = the one facing you on the right.)";
+  const turn = st.caseView === "ll" ? "Turn the top until one of these matches, then tap it." : "Hold the empty gap at the front, on the right. Turn the top until one of these matches, then tap it.";
   const tiles = cases
     .map((c) => `<a class="case" href="#/${p.id}/${st.id}/c/${c.id}">${casePic(p, st, c, 104)}<small>${esc(c.label)}</small></a>`)
     .join("");
-  return `${header(st.label, back, route)}<main>${pinnedBanner(route)}<p class="lead">${esc(turn)}</p><div class="cases">${tiles}</div></main>`;
+  return `${header(st.title, back, route)}<main>${pinnedBanner(route)}<p class="lead">${esc(turn)}</p><div class="cases">${tiles}</div></main>`;
 }
 
 function card(p: Puzzle, st: Stage, c: AlgCase | null) {
@@ -165,7 +156,7 @@ function card(p: Puzzle, st: Stage, c: AlgCase | null) {
   const list = stagesFor(p);
   const idx = list.findIndex((s) => s.id === st.id);
   const next = list[idx + 1];
-  const backTo = c ? `/${p.id}/${st.id}` : `/${p.id}`;
+  const backTo = c ? `/${p.id}/${st.id}` : listRoute(p);
   let body = "";
   if (c) {
     const key = `${p.id}/${c.id}`;
@@ -182,12 +173,12 @@ function card(p: Puzzle, st: Stage, c: AlgCase | null) {
     body = `<div class="case-head">${stagePic(p, st, 132)}<div><p class="hint">Your cube looks like this.</p><small class="label">${esc(st.label)}</small></div></div>
       <ul class="tips">${(st.tips ?? []).map((t) => `<li>${esc(t)}</li>`).join("")}</ul>`;
   }
-  const again = st.id === "f2l" ? `<a class="row small" href="#/${p.id}/f2l">${stagePic(p, st, 64)}<span>Another slot still empty? Pick the next pair.</span></a>` : "";
+  const again = st.id === "f2l" ? `<a class="row small" href="#/${p.id}/f2l">${stagePic(p, st, 64)}<span>Another gap still empty? Do the next one the same way.</span></a>` : "";
   const peek = next
     ? `<a class="row small" href="#/${p.id}/${next.id}">${stagePic(p, next, 64)}<span>${esc(next.goal)}<small>${esc(next.label)}</small></span></a>`
     : `<p class="done">${esc(p.finish)}</p>`;
-  return `${header(c ? st.label : st.label, backTo, route)}<main>${pinnedBanner(route)}
-    <p class="goal">${esc(st.goal)}</p>${body}${photoBlock(p, true)}
+  return `${header(st.title, backTo, route)}<main>${pinnedBanner(route)}
+    ${foundNote(route)}<p class="goal">${esc(st.goal)}</p>${body}
     <h2>Next step</h2>${again}${peek}</main>`;
 }
 
@@ -197,8 +188,14 @@ function render() {
   const [, pid, sid, kind, id] = route.split("/");
   const p = pid ? findPuzzle(pid) : undefined;
   const st = p && sid ? p.stages.find((s) => s.id === sid) : undefined;
+  const look = p?.id === "3x3" && sid === "look" ? (kind === "2" ? 2 : 1) : 0;
+  if (!look) stopCamera();
   let html: string;
   if (!p) html = home();
+  else if (p.id === "3x3" && !sid) html = flow.readStart(header, isoSvg(solved(), 3, "full", "top", 120));
+  else if (look) html = flow.cameraScreen(header, look as 1 | 2);
+  else if (p.id === "3x3" && sid === "check") html = flow.checkScreen(header);
+  else if (p.id === "3x3" && sid === "found") html = flow.foundScreen(header);
   else if (!st) html = whereAmI(p);
   else if (kind === "g") {
     const g = groupsFor(st)?.find((x) => x.id === id);
@@ -208,7 +205,9 @@ function render() {
     html = c ? card(p, st, c) : stageScreen(p, st);
   } else html = stageScreen(p, st);
   app.innerHTML = html;
-  window.scrollTo(0, 0);
+  if (!keepScroll) window.scrollTo(0, 0);
+  keepScroll = false;
+  if (look) flow.startCameraScreen(look as 1 | 2);
   const holder = document.getElementById("player");
   if (holder && p) {
     mountPlayer(holder, p.twisty, holder.dataset.alg!).then((h) => (playerHandle = h)).catch((e) => {
@@ -217,6 +216,7 @@ function render() {
   }
 }
 let playerHandle: { setAlg(a: string): void } | null = null;
+let keepScroll = false;
 
 app.addEventListener("click", (e) => {
   const t = e.target as HTMLElement;
@@ -235,14 +235,24 @@ app.addEventListener("click", (e) => {
     render();
     return;
   }
+  const snapBtn = t.closest<HTMLElement>("[data-snap]");
+  if (snapBtn) { flow.onSnap(+snapBtn.dataset.snap! as 1 | 2); return; }
+  const sticker = t.closest<SVGElement>("[data-sticker].tap");
+  if (sticker && document.querySelector("main.check")) {
+    flow.onSticker(+sticker.dataset.sticker!);
+    keepScroll = true;
+    render();
+    return;
+  }
+  if (t.closest("[data-edit]")) { flow.toggleEdit(); keepScroll = true; render(); return; }
+  if (t.closest("[data-yes]")) { location.hash = "#" + flow.onYes(); return; }
+  if (t.closest("[data-share]")) { flow.shareReading(); return; }
   const algBtn = t.closest<HTMLElement>("[data-alg]");
   if (algBtn && algBtn.classList.contains("alg")) {
     document.querySelectorAll(".alg.on").forEach((b) => b.classList.remove("on"));
     algBtn.classList.add("on");
     playerHandle?.setAlg(algBtn.dataset.alg!);
   }
-  const del = t.closest<HTMLElement>("[data-delphoto]");
-  if (del) { store.setPhoto(del.dataset.delphoto!, null); render(); }
 });
 
 app.addEventListener("change", async (e) => {
@@ -255,21 +265,8 @@ app.addEventListener("change", async (e) => {
     const boxes = [...document.querySelectorAll<HTMLInputElement>(`input[data-mine="${CSS.escape(key)}"]`)];
     store.setMine(key, boxes.filter((b) => b.checked).map((b) => c.algs[+b.dataset.i!]));
   }
-  if (t.dataset.photo && t.files?.[0]) {
-    store.setPhoto(t.dataset.photo, { data: await shrink(t.files[0]), at: Date.now() });
-    render();
-  }
+  if (t.dataset.file && t.files?.[0]) await flow.onFile(+t.dataset.file as 1 | 2, t.files[0]);
 });
-
-async function shrink(file: File): Promise<string> {
-  const bmp = await createImageBitmap(file);
-  const scale = Math.min(1, 640 / Math.max(bmp.width, bmp.height));
-  const cv = document.createElement("canvas");
-  cv.width = Math.round(bmp.width * scale);
-  cv.height = Math.round(bmp.height * scale);
-  cv.getContext("2d")!.drawImage(bmp, 0, 0, cv.width, cv.height);
-  return cv.toDataURL("image/jpeg", 0.75);
-}
 
 window.addEventListener("hashchange", render);
 // Reopening the app after a break: go straight back to the pinned step.

@@ -11,6 +11,7 @@ step and its algorithm(s)** for *his* method. Not a full solver.
 * **Round 1 build (Code, 2026-12-09) — items 1–6 built, not confirmed on
   device; item 7 waiting for Dan.** Status per item is under "Round 1" below.
 * **Round 1 device check (Dan, iPad, 2026-12-09) — partial.** Picture-picking confirmed on device; photo flow rejected as confusing → Round 2.
+* **Round 2 build (Code, 2026-12-09) — items 1–5 built, not confirmed on device; item 6 half done (fake photos yes, Dan's photos not yet); item 7 waiting for Dan.** Status per item under "Round 2 — status".
 
 ## Current Objective (Focus Area)
 
@@ -62,7 +63,83 @@ step and its algorithm(s)** for *his* method. Not a full solver.
   with a recognition picture and a one-line hint). Dan can edit his own algs
   without touching code. This file is the heart of the app.
 
-### Round 2 — the app reads the cube from photos (3x3) + plain-words pass (planned 2026-12-09, NOT started)
+### Round 2 — status (2026-12-09)
+All "done" items are **built, not confirmed on device** (checked only headless
+on the PC: unit tests, plus the built app in headless Edge at phone size).
+
+**Read accuracy (right step reached, from photo pair to card):**
+- Drawn fake photos, browser end-to-end: **12/12 (100%)**.
+- cubing.js 3D renders (a different renderer, real perspective/shading),
+  browser end-to-end: **30/30 (100%)**.
+- Unit test, 66 fake pairs, normal light: **98.5%** right step (99.9% of
+  stickers right); "hard" set (glare spot, tinted light, more tilt, noise):
+  **90.9%** right step (98.1% of stickers).
+- **Dan's real photos: 0 tested — none yet.** Real-world accuracy is unknown
+  until items 6/7; expect it lower than the numbers above.
+
+1. **Done.** "📷 Show me your cube" is now the first 3x3 screen. Live camera
+   with a cube outline (top + two sides, faintly coloured yellow / green /
+   orange, then blue / red for photo 2) and one round shutter button. If the
+   browser won't give the live camera, a "Take photo" button opens the
+   camera app instead (the reader then searches a wider area).
+2. **Done.** Reader in `src/read/`: fits a camera model to each photo by
+   lining the cube's grid lines up with edges and dark seams in the picture
+   (`align.ts`, `edges.ts`), samples each sticker, classifies colours
+   against this cube's own centres in this light (`colour.ts`; shadow-proof,
+   white-balance corrected; a second pass uses every sticker of a colour, so
+   a glared centre doesn't spoil it), then fits a real cube piece by piece
+   (`fit.ts`), which outvotes single misread stickers. Raw samples, camera
+   fits and both photos are kept on the phone with the last reading;
+   "Share what the app saw" sends them as a .json file (share sheet, or
+   download). Runs in a Web Worker; about 0.4 s per photo on the PC.
+3. **Done.** `stage.ts`: cross (bottom-row side stickers vs. centres),
+   F2L (finds a gap whose case is in the data and says which colours to
+   face: "turn the whole cube so orange faces you and blue is on your
+   right"), OLL / PLL (any top turn), "just turn the top once to the left",
+   solved, and "a piece is stuck in the wrong gap". Follows the 2-look
+   switch. Jumps straight to the existing reminder card, with a green note
+   on top showing the cube as read.
+4. **Done.** "Is this your cube?": each photo next to the cube as read,
+   drawn the same way round. "Yes, that's my cube" / "Fix it" (tap a
+   sticker to change its colour; red ring = not sure) / "Take the photos
+   again". Plain warnings for "held a different way round" and "I couldn't
+   read that well — try more light, or hold it closer".
+5. **Done.** Screen titles are plain ("Bottom two rows", "Yellow top",
+   "Match the sides"); slot / pair / layer / headlights / OLL / PLL / F2L are
+   gone from the main text (kept as small grey labels; OLL shape names like
+   "Sune" moved into the label). 2-look switch: "Top in one go / Top in two
+   goes". "Pick it myself from pictures" kept. Still not plain: the move
+   letters (R U R') under each animation — they are the moves themselves.
+6. **Half done.** Fake-photo tests are in `npm test` (`src/read/read.test.ts`)
+   and in the browser (`npm run photos:check`, see test-photos/README.md).
+   `test-photos/` is gitignored except its README. **Not done: Dan's own
+   photos** — none sent yet; drop pairs into test-photos/ (layout in the
+   README) and the same check reports their accuracy.
+7. **Not done — waiting for Dan** (see "For Dan to check (Round 2)").
+
+Known limits: never tried on a real photo; stickerless GAN look, dim rooms
+and busy backgrounds untested; the "held wrong" check only looks for yellow
+on top and green on the left; F2L card pictures still use green and orange
+even when the note says to face other colours (the note says "match the
+shape"); reading speed on a phone not measured.
+
+### For Dan to check (Round 2, item 7)
+The phone server is running again with the new build (if not: `npm run
+phone`). On the iPad (Chrome) and the Android phone, same Wi-Fi, open
+**https://10.0.0.224:5443/** (setup page: http://10.0.0.224:5080/).
+- [ ] 3x3 → "Show me your cube": does the live camera show with the outline?
+      (If it asks for camera permission, allow it.)
+- [ ] Take the two photos of a cube in the middle of a solve, normal room
+      light. Does "Is this your cube?" match your cube?
+- [ ] "Yes, that's my cube": does it land on the right step?
+- [ ] If anything was wrong: tap "Share what the app saw" and send that file
+      to Code (it holds both photos and what the app saw in them).
+- [ ] Try once in dim light and once with the cube further away.
+- [ ] Are all the words on screen clear? Any question you didn't understand?
+- [ ] Bonus: put 5–10 photo pairs (any step) into test-photos/ on the PC with
+      the step they should show (README there), for a real accuracy number.
+
+### Round 2 — the app reads the cube from photos (3x3) + plain-words pass (planned 2026-12-09)
 Why: Dan's Round 1 test on iPad (2026-12-09): "I tried by finding the current
 configuration and that works. But taking a picture is confusing. It should be
 able to see how it looks from the pics. I don't understand the questions it
