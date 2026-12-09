@@ -5,9 +5,11 @@ the app on his phone, shows it the puzzle, and it tells him **only the next
 step and its algorithm(s)** for *his* method. Not a full solver.
 
 ## Completed Tasks
-* **Scoping (planning chat, 2026-12-09) — done, nothing built yet.** Platform,
+* **Scoping (planning chat, 2026-12-09) — done.** Platform,
   stage-detection approach and puzzle order below; all Round 1 questions
   answered.
+* **Round 1 build (Code, 2026-12-09) — items 1–6 built, not confirmed on
+  device; item 7 waiting for Dan.** Status per item is under "Round 1" below.
 
 ## Current Objective (Focus Area)
 
@@ -59,7 +61,55 @@ step and its algorithm(s)** for *his* method. Not a full solver.
   with a recognition picture and a one-line hint). Dan can edit his own algs
   without touching code. This file is the heart of the app.
 
-### Round 1 — guided reminder, 3x3 CFOP (+ 2x2) (ready to hand to Code; no open questions)
+### Round 1 — status (2026-12-09)
+All "done" items are **built, not confirmed on device** (checked only in a
+headless browser on the PC, phone-sized screen).
+1. **Done.** Vite + TypeScript PWA; cubing.js 0.66.1, licence MPL-2.0 OR
+   GPL-3.0-or-later (fine for this app). Puzzle list in CLAUDE.md.
+2. **Done.** Data format in `src/data/types.ts`; 3x3 CFOP in `src/data/cube3.ts`:
+   cross tips, F2L 41, OLL 57, PLL 21, plus 2-look sets (3 + 7 OLL, 2 + 4 PLL).
+   2x2 done too (`src/data/cube2.ts`: first layer tips, 7 + 2 cases). Every
+   picture is drawn from its alg, and `npm test` checks every alg (keeps what's
+   solved, all cases different). "I use this" ticks saved on the device.
+   Caveats: OLL numbers/PLL names typed from memory and not compared to a
+   printed chart (pictures can't be wrong, labels could be); F2L algs were
+   generated (short R U R' / F' U F style), numbered in the app's own order,
+   one alg each — swap in Dan's own; 2x2 method still a GUESS.
+3. **Done.** Home screen: 3x3 and 2x2 enabled; 4x4–7x7, Megaminx, Pyraminx,
+   Square-1 shown greyed "later".
+4. **Done.** Optional photo (kept on the phone as a note) → stage pictures →
+   shape question (OLL: yellow-edge shape; PLL: matching corners; F2L: where
+   the pair is) → case pictures → card with picture, hint, animation (play,
+   step, scrub, loop, slow, tap a move to jump) and a "Next step" peek. Names
+   are small grey labels only. Full ↔ 2-look switch on the stage screen.
+5. **Done.** "📌 Pin" on every step screen; reopening the app goes straight
+   back to the pinned step with a "Start over" link.
+6. **Done.** Installable (manifest + icons) and offline (service worker
+   precaches everything incl. animations). Checked headless: page and
+   animation load with the network off.
+7. **Not done — waiting for Dan.** `npm run phone` serves the app over home
+   Wi-Fi with HTTPS (own private certificate; setup page explains installing
+   it). Needs Dan's Android phone and iPad; see "For Dan to check".
+
+### For Dan to check (Round 1, item 7)
+On the PC: run `npm run phone` in the project folder. If Windows asks about
+the firewall for Node.js, allow **Private networks** only. Then on each device
+(Android phone, iPad), on the same Wi-Fi:
+- [ ] Open the **Setup** address it prints (or scan the QR code), install the
+      certificate as the page says, then open the **App** address. No warning?
+- [ ] Camera: on the 3x3 screen tap "Take a photo" — does the camera open,
+      and does the photo show afterwards?
+- [ ] Install: add to home screen; does it open full-screen with the icon?
+- [ ] Offline: open a few cards, turn on airplane mode, reopen from the home
+      screen — do the pictures and animations still work?
+- [ ] Pin: pin a step, close the app fully, reopen — back on that step?
+- [ ] Pictures: do the stage/case pictures look like your real cube held
+      yellow-top, green-front? Is any OLL/PLL label wrong vs. your chart?
+- [ ] Algs: are these the algs you use? (Tell Code which to change, or edit
+      `src/data/cube3.ts`.) Is the 2x2 guess (white layer, then 7 + 2 algs) right?
+- [ ] Animation: readable on the phone? Speed OK (there's a Slow button)?
+
+### Round 1 — guided reminder, 3x3 CFOP (+ 2x2) (original brief)
 1. Set up the PWA project (Vite + TypeScript), add cubing.js; confirm its
    licence and which of Dan's puzzles it can draw (write the list into
    CLAUDE.md).

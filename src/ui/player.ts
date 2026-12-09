@@ -1,0 +1,71 @@
+// The alg animation (cubing.js <twisty-player>). Loaded only when a reminder
+// card opens, so the first screens stay quick. Colours match the pictures:
+// yellow on top, green in front (the "z2" turn of cubing.js's white-top cube).
+import { getLoop, getSlow, setLoop, setSlow } from "../store";
+
+type Twisty = typeof import("cubing/twisty");
+let twisty: Promise<Twisty> | null = null;
+const load = () => (twisty ??= import("cubing/twisty"));
+
+export interface PlayerHandle { setAlg(alg: string): void }
+
+export async function mountPlayer(host: HTMLElement, puzzle: "3x3x3" | "2x2x2", alg: string): Promise<PlayerHandle> {
+  const { TwistyPlayer, TwistyAlgViewer } = await load();
+  const player = new TwistyPlayer({
+    puzzle,
+    alg,
+    experimentalSetupAlg: "z2",
+    experimentalSetupAnchor: "end",
+    background: "none",
+    controlPanel: "bottom-row",
+    hintFacelets: "none",
+    backView: "none",
+    viewerLink: "none",
+    tempoScale: getSlow() ? 0.5 : 1,
+  });
+  player.className = "twisty";
+  const viewer = new TwistyAlgViewer({ twistyPlayer: player });
+  viewer.className = "alg-viewer";
+
+  const bar = document.createElement("div");
+  bar.className = "player-bar";
+  bar.innerHTML = `
+    <button type="button" class="chip" data-act="loop" aria-pressed="${getLoop()}">🔁 Loop</button>
+    <button type="button" class="chip" data-act="slow" aria-pressed="${getSlow()}">🐢 Slow</button>`;
+  bar.addEventListener("click", (e) => {
+    const b = (e.target as HTMLElement).closest("button");
+    if (!b) return;
+    const on = b.getAttribute("aria-pressed") !== "true";
+    b.setAttribute("aria-pressed", String(on));
+    if (b.dataset.act === "loop") {
+      setLoop(on);
+      if (on) player.play();
+    } else {
+      setSlow(on);
+      player.tempoScale = on ? 0.5 : 1;
+    }
+  });
+
+  let restart: number | undefined;
+  player.experimentalModel.coarseTimelineInfo.addFreshListener((info) => {
+    if (info.atEnd && !info.playing && getLoop()) {
+      clearTimeout(restart);
+      restart = window.setTimeout(() => {
+        if (!host.isConnected || !getLoop()) return;
+        player.jumpToStart();
+        player.play();
+      }, 900);
+    }
+  });
+
+  host.replaceChildren(player, viewer, bar);
+  // play once on open so Dan sees the moves straight away
+  setTimeout(() => host.isConnected && player.play(), 600);
+  return {
+    setAlg(a: string) {
+      player.alg = a;
+      player.jumpToStart();
+      setTimeout(() => player.play(), 300);
+    },
+  };
+}

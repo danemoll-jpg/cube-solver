@@ -1,0 +1,29 @@
+{
+  "name": "where-was-i",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "phone": "node scripts/phone.mjs",
+    "shots": "node scripts/shots.mjs",
+    "gen:f2l": "vite-node scripts/gen-f2l.ts",
+    "icons": "node scripts/make-icons.mjs"
+  },
+  "dependencies": {
+    "cubing": "^0.66.1"
+  },
+  "devDependencies": {
+    "node-forge": "^1.4.4",
+    "playwright-core": "^1.65.2",
+    "qrcode-terminal": "^0.12.0",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.2",
+    "vite-node": "^6.0.0",
+    "vite-plugin-pwa": "^2.0.0",
+    "vitest": "^5.1.2"
+  }
+}
