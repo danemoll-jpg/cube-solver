@@ -10,6 +10,7 @@ step and its algorithm(s)** for *his* method. Not a full solver.
   answered.
 * **Round 1 build (Code, 2026-12-09) — items 1–6 built, not confirmed on
   device; item 7 waiting for Dan.** Status per item is under "Round 1" below.
+* **Round 1 device check (Dan, iPad, 2026-12-09) — partial.** Picture-picking confirmed on device; photo flow rejected as confusing → Round 2.
 
 ## Current Objective (Focus Area)
 
@@ -61,6 +62,48 @@ step and its algorithm(s)** for *his* method. Not a full solver.
   with a recognition picture and a one-line hint). Dan can edit his own algs
   without touching code. This file is the heart of the app.
 
+### Round 2 — the app reads the cube from photos (3x3) + plain-words pass (planned 2026-12-09, NOT started)
+Why: Dan's Round 1 test on iPad (2026-12-09): "I tried by finding the current
+configuration and that works. But taking a picture is confusing. It should be
+able to see how it looks from the pics. I don't understand the questions it
+asks me." So the photo must do the work, and any question must be plain.
+
+1. **Two-photo capture with a guide.** Camera screen with an outline of a cube
+   seen corner-on (top + two sides). Photo 1: yellow top, green+orange sides
+   facing the camera ("hold it like the picture"). Photo 2: turn the whole cube
+   half way round (blue+red facing). Together they show the top and all four
+   sides fully = everything except the bottom. Words on screen are short
+   instructions, never cube terms. Shutter only; no other choices.
+2. **Colour reading.** Sample each sticker inside the guide. Classify colours
+   against the six centre stickers of *this* photo (so lighting/cube brand
+   don't matter), with a fallback to fixed colour ranges. Store the raw samples
+   with each photo so misreads can be diagnosed (keep a "share debug" export).
+3. **Work out the stage automatically** from the read state: which F2L pairs
+   are done, which OLL case, which PLL case (any AUF), or "solved". Assume the
+   bottom (white) is solved once cross + F2L look solved from the sides. Jump
+   straight to the existing reminder card for that case.
+4. **One plain check, optional.** Show the cube as the app read it next to the
+   photo: "Is this your cube?" — Yes → reminder card. "Fix it" → tap a wrong
+   sticker to cycle its colour. If the read is impossible (e.g. 10 reds), say
+   "I couldn't read that — try more light / hold it closer" and retake.
+5. **Plain words everywhere.** Rewrite every question and button in the
+   picture-picking flow into everyday words (e.g. "Which picture looks like
+   the top of your cube?"), no "OLL/PLL/F2L/pair/slot/AUF" in the main text;
+   those stay as small grey labels. Keep picture-picking as a "Pick it
+   myself" button (Dan says that flow works).
+6. **Test set.** Add `test-photos/` (gitignored if large) with Dan's own
+   photos once he sends some, plus synthetic renders; a test reads each and
+   must get the right case. Report read accuracy as a number.
+7. **Dan's device check** on iPad (Chrome) and Android: take the two photos of
+   a mid-solve cube in normal room light; does it land on the right step?
+   Record as "confirmed on device" only after Dan says so.
+
+Later in the same direction (not this round): **GAN smart cube over Bluetooth**
+(Dan's main 3x3 is a GAN, model TBD, battery dead 2026-12-09) — reads the exact
+state with no photos, Android Chrome only (iPad browsers are all WebKit = no
+Web Bluetooth; Bluefy might work, untested). Library candidate:
+gan-web-bluetooth (afedotov). Round 3 once Dan gives the model.
+
 ### Round 1 — status (2026-12-09)
 All "done" items are **built, not confirmed on device** (checked only in a
 headless browser on the PC, phone-sized screen).
@@ -87,9 +130,7 @@ headless browser on the PC, phone-sized screen).
 6. **Done.** Installable (manifest + icons) and offline (service worker
    precaches everything incl. animations). Checked headless: page and
    animation load with the network off.
-7. **Not done — waiting for Dan.** `npm run phone` serves the app over home
-   Wi-Fi with HTTPS (own private certificate; setup page explains installing
-   it). Needs Dan's Android phone and iPad; see "For Dan to check".
+7. **Partly checked by Dan on iPad (2026-12-09).** Picking the cube state by pictures works (confirmed on device). Photo flow: confusing — Dan expected the app to read the cube from the photo, and didn't understand the questions it asks. Camera / install / offline / pin not yet reported. Android not yet checked. → Round 2.
 
 ### For Dan to check (Round 1, item 7)
 On the PC: run `npm run phone` in the project folder. If Windows asks about
@@ -128,11 +169,10 @@ the firewall for Node.js, allow **Private networks** only. Then on each device
    record as "confirmed on device" separately from "built".
 
 ## Next Steps (Do Not Start Yet)
-- **Round 2 — 3x3 last-layer photo reading** (see Approach step 2). Deferred:
-  needs Round 1's data and a real-phone check first.
-- **Round 3 — big cubes 4x4–7x7** (reduction stages + OLL/PLL parity algs,
+- **Round 3 — GAN smart cube over Bluetooth** (see note at the end of Round 2). Deferred: waiting for Dan's cube model and a charged battery.
+- **Round 4 — big cubes 4x4–7x7** (reduction stages + OLL/PLL parity algs,
   the usual "I forgot this" spot). Deferred: needs Dan's method.
-- **Round 4 — Megaminx family** (3x3 up to 7x7-style: Megaminx, Master
+- **Round 5 — Megaminx family** (3x3 up to 7x7-style: Megaminx, Master
   Kilominx/Gigaminx-type — exact models TO CONFIRM with Dan), **Square-1 /
   Square-2**, **Pyraminx (3x3) and Master/5-layer Pyraminx.** Deferred: same
   guided flow, just data; order by which Dan forgets most.

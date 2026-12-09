@@ -49,9 +49,5 @@
 
 ## Where things stand
 **Always check `TODO.md` for the current objective before starting work.**
-Round 1 (guided reminder, 3x3 CFOP + 2x2) built 2026-12-09: items 1–6 built,
-**not confirmed on device**. Item 7 is next: Dan checks on his Android phone
-and iPad via `npm run phone` (TODO.md "For Dan to check"). Dan: 3x3 = CFOP,
-full OLL/PLL (2-look is a switch); the 2x2 method is still a guess. Nothing is
-hosted; GitHub Pages only with Dan's OK.
+Round 1 (guided reminder, 3x3 CFOP + 2x2) built 2026-12-09; on Dan's iPad the picture-picking works, the photo flow was confusing. **Current: Round 2 — the app reads the 3x3 from two photos and jumps to the right step; plain words everywhere** (TODO.md). Then GAN Bluetooth (Android Chrome only). Dan uses Chrome, not Safari. Nothing is hosted; GitHub Pages only with Dan's OK.
 Repo: github.com/danemoll-jpg/cube-solver, local C:\Users\danmo\cube-solver.
