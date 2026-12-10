@@ -8,13 +8,15 @@ import type { AlgCase, Puzzle, Stage, View } from "./data/types";
 import * as store from "./store";
 import { mountPlayer } from "./ui/player";
 import { stopCamera } from "./ui/camera";
-import * as flow from "./ui/readflow";
+import * as flow from "./ui/scanflow";
 const foundNote = flow.foundNote;
 
 /** The picture list for a puzzle (the 3x3's first screen is "show me your cube"). */
 const listRoute = (p: Puzzle) => (p.id === "3x3" ? "/3x3/pick" : `/${p.id}`);
 
 registerSW({ immediate: true });
+/** Shown on the home screen; bump it with every build Dan should check. */
+const VERSION = "2.2";
 
 const app = document.getElementById("app")!;
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
@@ -96,7 +98,7 @@ function home() {
   ).join("");
   const later = LATER.map((l) => `<div class="tile off" aria-disabled="true">${laterIcon(l.icon)}<span>${esc(l.name)}</span><small>later</small></div>`).join("");
   return `${header("Where was I?")}
-    <main><p class="lead">Which puzzle are you solving?</p><div class="tiles">${puzzles}${later}</div><p class="version">Version 2.1 — finds the cube, not the keyboard</p></main>`;
+    <main><p class="lead">Which puzzle are you solving?</p><div class="tiles">${puzzles}${later}</div><p class="version">Version ${VERSION} — scan one side at a time</p></main>`;
 }
 
 function laterIcon(kind: string) {
@@ -188,12 +190,15 @@ function render() {
   const [, pid, sid, kind, id] = route.split("/");
   const p = pid ? findPuzzle(pid) : undefined;
   const st = p && sid ? p.stages.find((s) => s.id === sid) : undefined;
-  const look = p?.id === "3x3" && sid === "look" ? (kind === "2" ? 2 : 1) : 0;
-  if (!look) stopCamera();
+  const scan = p?.id === "3x3" && sid === "scan";
+  if (!scan) { flow.stopLoop(); stopCamera(); }
   let html: string;
   if (!p) html = home();
   else if (p.id === "3x3" && !sid) html = flow.readStart(header, isoSvg(solved(), 3, "full", "top", 120));
-  else if (look) html = flow.cameraScreen(header, look as 1 | 2);
+  else if (scan) {
+    html = flow.scanScreen(header, kind);
+    if (kind === "new") history.replaceState(null, "", "#/3x3/scan"); // a reload continues, not restarts
+  }
   else if (p.id === "3x3" && sid === "check") html = flow.checkScreen(header);
   else if (p.id === "3x3" && sid === "found") html = flow.foundScreen(header);
   else if (!st) html = whereAmI(p);
@@ -207,7 +212,7 @@ function render() {
   app.innerHTML = html;
   if (!keepScroll) window.scrollTo(0, 0);
   keepScroll = false;
-  if (look) flow.startCameraScreen(look as 1 | 2);
+  if (scan) flow.startScanScreen();
   const holder = document.getElementById("player");
   if (holder && p) {
     mountPlayer(holder, p.twisty, holder.dataset.alg!).then((h) => (playerHandle = h)).catch((e) => {
@@ -235,8 +240,7 @@ app.addEventListener("click", (e) => {
     render();
     return;
   }
-  const snapBtn = t.closest<HTMLElement>("[data-snap]");
-  if (snapBtn) { flow.onSnap(+snapBtn.dataset.snap! as 1 | 2); return; }
+  if (t.closest("[data-capture]")) { flow.captureNow(); return; }
   const sticker = t.closest<SVGElement>("[data-sticker].tap");
   if (sticker && document.querySelector("main.check")) {
     flow.onSticker(+sticker.dataset.sticker!);
@@ -246,7 +250,7 @@ app.addEventListener("click", (e) => {
   }
   if (t.closest("[data-edit]")) { flow.toggleEdit(); keepScroll = true; render(); return; }
   if (t.closest("[data-yes]")) { location.hash = "#" + flow.onYes(); return; }
-  if (t.closest("[data-share]")) { flow.shareReading(); return; }
+  if (t.closest("[data-share]")) { flow.shareReading(VERSION); return; }
   const algBtn = t.closest<HTMLElement>("[data-alg]");
   if (algBtn && algBtn.classList.contains("alg")) {
     document.querySelectorAll(".alg.on").forEach((b) => b.classList.remove("on"));
@@ -265,7 +269,7 @@ app.addEventListener("change", async (e) => {
     const boxes = [...document.querySelectorAll<HTMLInputElement>(`input[data-mine="${CSS.escape(key)}"]`)];
     store.setMine(key, boxes.filter((b) => b.checked).map((b) => c.algs[+b.dataset.i!]));
   }
-  if (t.dataset.file && t.files?.[0]) await flow.onFile(+t.dataset.file as 1 | 2, t.files[0]);
+  if (t.dataset.scanfile !== undefined && t.files?.[0]) await flow.onScanFile(t.files[0]);
 });
 
 window.addEventListener("hashchange", render);

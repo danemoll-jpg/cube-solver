@@ -31,25 +31,30 @@ export const getMode = (puzzle: string) => get<Mode>(`mode.${puzzle}`, "full");
 export const setMode = (puzzle: string, m: Mode) => set(`mode.${puzzle}`, m);
 
 /**
- * The last photo reading (3x3): both photos (small JPEGs), the colour samples
- * and camera fits (so a misread can be looked into later: "Share what the
- * app saw"), and any sticker colours Dan corrected by tapping.
+ * The last face scan (3x3): per side, a small JPEG of what the camera saw,
+ * the nine colour samples and where the grid sat (so a misread can be looked
+ * into later: "Send what the app saw"), how the scans fit on the cube, and
+ * any sticker colours Dan corrected by tapping (by sticker number 0–44).
  */
+export interface SavedScan {
+  samples: [number, number, number][];
+  uneven?: boolean[];
+  jpeg?: string;
+  grid?: { cx: number; cy: number; size: number; rot: number };
+  manual?: boolean;
+}
 export interface SavedRead {
+  v: 2;
   at: number;
-  photos: [string, string];
-  live: boolean;
-  samples: { 1: Record<number, [number, number, number]>; 2: Record<number, [number, number, number]> };
-  cams: [unknown, unknown];
-  alignScores: [number, number];
-  /** fit details per photo, for "send what the app saw" */
-  quality?: unknown;
+  scans: Record<string, SavedScan>;
+  layout: { turn: number; warmAIsOrange: boolean };
   fixed: Record<number, string>;
 }
-export const getRead = () => get<SavedRead | null>("read.3x3", null);
+/** Older saves (two corner-on photos, before Round 2b) are dropped. */
+export const getRead = () => { const r = get<SavedRead | null>("read.3x3", null); return r && r.v === 2 ? r : null; };
 export const setRead = (r: SavedRead | null) => set("read.3x3", r);
 
-/** What the photos said, shown as a note on the step they led to. */
+/** What the scan said, shown as a note on the step they led to. */
 export interface Found { route: string; text: string; at: number; extra?: string }
 export const getFound = () => get<Found | null>("found", null);
 export const setFound = (f: Found | null) => set("found", f);

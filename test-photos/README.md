@@ -1,24 +1,21 @@
 # Test photos
 
-Photo pairs the reader is checked against. Photos themselves are not committed
-(they're big and may be personal); only this note is.
+Nothing in here is committed except this note (photos are big and may be
+personal).
 
-Layout: one folder per cube, e.g. `test-photos/dan-01/`
-- `1.jpg` — yellow on top, green on the left, orange on the right
-- `2.jpg` — same cube turned half way round (blue left, red right)
-- `expected.txt` — where the app should land, e.g. `/3x3/oll/c/oll-27`
-  (open the right step in the app and copy the part after `#`)
+## Face scan (Round 2b on)
+- `from-phone/<time>/` — what the phone sent with "Send what the app saw":
+  `reading.json` (the nine colour samples of each side, where the grid sat,
+  what the app showed) plus one picture per side (`yellow.jpg`, `green.jpg`,
+  `orange.jpg`, `blue.jpg`, `red.jpg`).
+- `scan-video/`, `scan-video-dim/` — fake camera videos for the headless
+  browser check: `npm run scan:video -- <dir> [normal|dim|glare|offset]`, then
+  (built app running: `npx vite preview --host 127.0.0.1` in the background)
+  `npm run scan:check -- <dir>/<scene>.y4m`. It plays the five sides of a
+  "headlights" cube (OLL 23) as the camera and checks the app gets there by
+  itself. `expected.txt` holds the step.
 
-Run (headless, no windows):
-1. `npm run build` then `npx vite preview --host 127.0.0.1` in the background
-2. `npm run photos:check` (all folders here) — prints ok/BAD per folder and a total
-
-Fake photos for a quick check: `npm run photos:fake` writes 30 drawn pairs to
-`test-photos/synthetic/`; `npm run photos:twisty` redraws them with cubing.js's
-own 3D renderer into `test-photos/synthetic-twisty/` (needs the preview running).
-
-Real pairs in `npm test` too: `npm run photos:decode` writes `1.rgba`/`2.rgba`
-(raw pixels, decoded by headless Edge) next to each real pair; then
-`test/real-photos.test.ts` reads them. `npm run photos:desk` writes 30 dim
-desk scenes (lit laptop + keyboard behind the cube) to
-`test-photos/synthetic-desk/`. An empty `expected.txt` means "not known yet".
+## Old corner-on photo pairs (Round 2, retired)
+- `dan-01/`, `dan-02/` — Dan's two real photo pairs from the old two-photo
+  reader. They can't be replayed in the face scan; their top faces live on
+  as numbers in `src/read/classify.test.ts` (colour classifier regression).

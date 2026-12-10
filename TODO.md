@@ -14,6 +14,8 @@ step and its algorithm(s)** for *his* method. Not a full solver.
 * **Round 2 build (Code, 2026-12-09) — items 1–5 built, not confirmed on device; item 6 half done (fake photos yes, Dan's photos not yet); item 7 waiting for Dan.** Status per item under "Round 2 — status".
 * **Round 2 device check (Dan, iPad, 2026-12-09) — failed on the first real photo (dan-01):** the outline locked onto the lit laptop keyboard behind the cube, and the screen wrongly said the cube was held the wrong way. → Round 2 fix.
 * **Round 2 fix (Code, 2026-12-09) — items 2–8 built, not confirmed on device.** Status per item under "Round 2 fix — status".
+* **Round 2 fix device check (Dan, 2026-12-10, v2.1) — failed (dan-02):** good light, plain background, still the wrong cube; lining up the corner-on outline is the real problem. → Round 2b.
+* **Round 2b (Code, 2026-12-10) — items 1–6 done: straight-on face scan with auto-capture; old two-photo reader deleted. Built, not confirmed on device.** Status per item under "Round 2b — status".
 
 ## Current Objective (Focus Area)
 
@@ -64,6 +66,108 @@ step and its algorithm(s)** for *his* method. Not a full solver.
 - **Data: one file per puzzle** (puzzle → method → stages → cases → algs,
   with a recognition picture and a one-line hint). Dan can edit his own algs
   without touching code. This file is the heart of the app.
+
+### Round 2b — straight-on face scan — status (2026-12-10)
+Why: Dan's 2nd real test (dan-02, v2.1, good light, plain background) was
+still wrong, and Dan: "part of the problem is that it is so hard to line up."
+What went wrong in dan-02 (eye check: same case as dan-01, OLL 23):
+- Photo 2's outline drifted to yaw 69° (outside the 35–55° grid) and sampled
+  the table; its brown/grey "top" passed the gate (score 0.21 < 0.40) because
+  brown counted as "yellow-ish" (hue 35–100, saturation ≥ 0.12).
+- Photo 1's top was right (7 yellow, 2 orange), but its side samples sat a row
+  too low (elev 0.58 vs 0.32 in photo 2).
+- **Why the final colours overrode clear samples:** each top sticker's vote
+  was the *product* of both photos' votes, so photo 2's table samples
+  out-voted photo 1 (sticker 1: clearly yellow in photo 1, but photo 2 had
+  sampled an orange sticker there → fused vote "red"). Then the piece fit
+  picked whole pieces to suit those votes, which also turned sticker 6
+  (clearly orange) blue. Only 3 stickers were "doubtful" (< 4), so no warning.
+
+All items are **built, not confirmed on device** (headless checks on the PC).
+
+1. **Done.** Straight-on face scan with auto-capture (`src/ui/scanflow.ts`,
+   `src/read/grid.ts`, `src/read/scan.ts`): one big dashed square over the live
+   camera, nine dots that show the colour each reads, live. It searches
+   around the square (size ±25%, position ±22%, tilt about ±10°, slight perspective
+   OK) for nine even sticker patches with a clear colour change just outside
+   the cube's edge. When the middle is a side still needed and all nine dots
+   hold steady for 0.5 s, it captures by itself (buzz + white flash); the
+   dots ring green when it's about to. "Take it now" captures by hand. No
+   live camera → "Take a photo of this side" per side.
+2. **Done.** Order: yellow first ("Tip the cube so the yellow side faces the
+   camera, with green at the bottom"), then "Now turn it so green faces you,
+   yellow still on top" etc., one line per step with a small picture of the
+   side and where yellow/green is. Each side is known by its middle, so any
+   order works (orange vs red told apart at the end: whichever way makes a
+   real cube, ties → the redder middle is red). If the yellow side was held
+   turned, it tries all four turns. No white side needed. Then "Is this your
+   cube?" (kept, per the CLAUDE.md rule) → one tap → the step.
+3. **Done.** The cube-solving step never overrides a clear sample
+   (`src/read/faces.ts`): the screen shows exactly what was read; only unsure
+   samples (grey, dark, shiny, far from every middle) are filled in from the
+   pieces, with a red ring. If clear samples can't make a real cube: red
+   rings on them, "These colours can't all be on a real cube", **the Yes
+   button is disabled**, and each side with a ring gets "Scan this side
+   again". Never a different cube.
+4. **Done.** Colour check (`src/read/classify.ts`), thresholds measured on
+   dan-01/dan-02 (numbers in the file): yellow needs hue 40–75 (or 34–40 if
+   saturation ≥ 0.85, a deep yellow under a warm lamp) **and** brightness ≥
+   0.6 × the brightest sticker on that side — dan-02's brown/grey table
+   (hue 22–37 or saturation < 0.10, brightness 109–138 next to 244) is never
+   yellow. Colours are matched by hue first (a shine or shadow changes
+   strength, not hue), against each side's own middle; a second pass
+   re-learns each colour from all clearly read stickers. "Send what the app
+   saw" kept: now 5 side pictures + all samples + grid positions (the PC
+   saves them as yellow.jpg … red.jpg + reading.json).
+   *New scans for measuring: none yet — Dan's first scans will be.*
+5. **Done — old two-photo reader deleted** (not kept behind "Pick it
+   myself"). Why: it failed on both real tests, the lining-up is the real
+   problem, and "Pick it myself" already is the fallback that works; a third
+   path would only confuse. It stays in git history (commit 4e4a7a2).
+   Tests: `src/read/scan.test.ts` renders straight-on fake faces and prints
+   accuracy; dan-01/dan-02 top faces are colour-classifier regression tests
+   (`src/read/classify.test.ts`, as numbers — no photos committed).
+6. **Done.** Phone server restarted with the new build; home screen says
+   **"Version 2.2 — scan one side at a time"**.
+
+**Accuracy (fake straight-on scans, `npm test`, 66 mid-solve cubes per scene;
+the test keeps reading frames like the live camera, up to 8 per side):**
+| scene | right step | + right, red rings to check | "scan again" | wrong but ringed | confidently wrong | auto-captured |
+|---|---|---|---|---|---|---|
+| normal | **66/66 (100%)** | 0 | 0 | 0 | **0** | 330/330 |
+| dim, warm lamp | 44/66 (67%) | 22 | 0 | 0 | **0** | 330/330 |
+| glare (moves when tilted) | 50/66 (76%) | 9 | 6 | 1 | **0** | 326/330 |
+| off the guide (size/position/tilt/perspective) | 65/66 (98.5%) | 0 | 1 | 0 | **0** | 330/330 |
+| shine that never moves (info) | 1/36 | 8 | 18 | 9 | **0** | 113/180 |
+- Empty table: 0/20 captured. Real tops: dan-02 9/9 right; dan-01 (blown-out
+  top) 0/9 read, 9/9 unsure, 0 wrong — and its pale middle wouldn't
+  auto-capture.
+- Browser end-to-end (headless Edge, fake camera video of an OLL 23 cube,
+  red shown before orange): normal → all 5 sides auto-captured in 15.5 s, no
+  rings, Yes → `/3x3/oll/c/oll-23` ✓; dim → same, 1 red ring ✓.
+
+Known limits: the fake scenes are flat drawings (no 3D edges, real phone
+noise, auto-exposure); a shine that never moves mostly ends in "scan
+again"; dim light often needs a look at a red ring (usually orange vs red, or
+white that looks brown under a warm lamp); the yellow side must be held with
+yellow facing the camera (any turn) and the sides with yellow on top.
+
+### For Dan to check (Round 2b)
+Phone server is running with the new build. On the iPad or phone (Chrome),
+same Wi-Fi: **https://10.0.0.224:5443/** — the home screen should say
+**"Version 2.2"** (if not, close the app fully and reopen).
+- [ ] 3x3 → "Show me your cube": do the dots follow the cube and show the
+      right colours? Does it capture by itself (buzz/flash) when you hold
+      still, roughly filling the square?
+- [ ] Is lining up easy now? Anything confusing in the words or the little
+      pictures?
+- [ ] Same cube as dan-01/dan-02 (headlights?): does "Is this your cube?"
+      match, and does Yes go to the right step? Red rings: were they on
+      stickers that really were hard to see?
+- [ ] Whatever happens, tap "Send what the app saw" — it lands in
+      test-photos/from-phone/ on the PC (5 side pictures) and gives real
+      numbers to tune the colour check.
+- [ ] dan-01 / dan-02: was the top really the "headlights" case (OLL 23)?
 
 ### Round 2 fix — status (2026-12-09)
 Why: Dan's first real export (dim room, lit laptop + keyboard behind a
@@ -130,7 +234,7 @@ rather than read; reading takes ~1.5 s for both photos on the PC (phone
 not measured); if Dan holds the cube wrong *and* the middles are hard to
 see, he gets "couldn't see clearly" rather than the hold advice.
 
-### For Dan to check (Round 2 fix)
+### For Dan to check (Round 2 fix) — superseded by Round 2b (the two-photo reader is gone)
 Phone server is running with the new build. On the iPad (Chrome), same
 Wi-Fi: **https://10.0.0.224:5443/** — the home screen should say
 **"Version 2.1"** (if not, close the app fully and reopen).

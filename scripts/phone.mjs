@@ -95,7 +95,8 @@ const saveReading = {
           mkdirSync(out, { recursive: true });
           (data.photos || []).forEach((p, i) => {
             const m = /^data:image\/\w+;base64,(.*)$/.exec(p || "");
-            if (m) writeFileSync(new URL(`photo${i + 1}.jpg`, out), Buffer.from(m[1], "base64"));
+            const name = String((data.photoNames || [])[i] || `photo${i + 1}`).replace(/[^\w-]/g, "");
+            if (m) writeFileSync(new URL(`${name}.jpg`, out), Buffer.from(m[1], "base64"));
           });
           writeFileSync(new URL("reading.json", out), JSON.stringify(data, null, 1));
           console.log(`Got a reading from the phone: test-photos/from-phone/${stamp}/`);

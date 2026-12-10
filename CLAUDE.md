@@ -27,19 +27,26 @@
 - The app shows **only the next step**, never a full solution.
 - Dan doesn't remember stage/alg names: every choice is made by picture of
   the cube state; every alg is shown as an animation. Names are small labels.
-- Photo reading (3x3, `src/read/`) always ends in "Is this your cube?" where
-  Dan can tap-fix colours before the app answers; never trust a raw read.
-  A poor read must say "I couldn't see the cube clearly" (no reading shown),
-  never a confident wrong step; "held wrong" advice only when the middles
-  are clearly seen and fit one real cube. Gate numbers in `src/read/index.ts`.
-  Photo 1 = yellow top, green left, orange right; photo 2 = turned half way
-  round (blue left, red right). The bottom is never seen: the cross counts
-  as done when the side stickers of the bottom row match their centres.
+- Reading the cube (3x3, `src/read/`, Round 2b): a straight-on **face
+  scan**, one side at a time, auto-capture (`src/ui/scanflow.ts`). Yellow
+  first (green at the bottom), then the four sides with yellow on top, any
+  order: each side is known by its middle. The bottom (white) is never seen:
+  the cross counts as done when the side stickers of the bottom row match
+  their centres. It always ends in "Is this your cube?" where Dan can
+  tap-fix colours before the app answers; never trust a raw read.
+  **The cube-solving step never overrides a clearly read sticker**: if the
+  clear stickers can't make a real cube, show them with red rings, disable
+  Yes and offer "Scan this side again" — never a different cube. Unsure
+  stickers (grey, dark, shiny) may be filled in from the pieces, ringed.
+  Brown/grey is never yellow. Thresholds (with the measurements behind
+  them) live in `src/read/classify.ts`, `grid.ts`, `scan.ts`.
+  The old corner-on two-photo reader was deleted in Round 2b (git history,
+  commit 4e4a7a2); "Pick it myself" is the fallback.
 - Screen text: plain words only. Stage/case names (OLL, F2L, Sune, T-perm…)
   appear only as small grey labels. Each stage has a plain `title`.
 - Mark anything unverified on a real phone as "built, not confirmed on device".
-- Everything saved stays on the device (localStorage: pin, last photo
-  reading incl. both photos, "I use this" ticks, 2-look switch). "Share what
+- Everything saved stays on the device (localStorage: pin, last face
+  scan incl. a small picture of each side, "I use this" ticks, 2-look switch). "Share what
   the app saw" only sends a file when Dan taps it.
 
 ## Commands
@@ -54,19 +61,15 @@
   background, then `npm run shots -- <dir>` (phone-size screenshots, Edge
   headless) and `node scripts/check-pwa.mjs` (offline + pin).
 - `npm run gen:f2l` — regenerate the F2L algs (prints them for cube3.ts).
-- Photo reader checks (preview running on 127.0.0.1:4173):
-  `npm run photos:check` (every pair in test-photos/, two levels deep),
-  `npm run photos:fake` (30 drawn pairs), `npm run photos:desk` (30 dim
-  desk scenes: lit laptop + keyboard behind a stickerless cube),
-  `npm run photos:twisty` (redraw them with cubing.js 3D).
-- Real photos in `npm test`: `npm run photos:decode` writes 1.rgba/2.rgba
-  next to each real pair (headless Edge); `test/real-photos.test.ts` reads
-  them (expected.txt wins; else its eye-check list). Debug helpers (overlay
-  of a fit, edge maps, scores of a given camera): `scripts/debug/`. Fake camera: Edge flags
-  `--use-fake-device-for-media-stream --use-file-for-fake-video-capture=x.y4m`
-  (make-test-photos writes a camera.y4m). `npm test` takes ~4 min (reads
-  ~200 fake photo pairs); run it with `--silent=false` to see the accuracy
-  and fit-score lines. In Git Bash set MSYS_NO_PATHCONV=1 before
+- Face scan checks: `npm test` prints the fake-scan accuracy per scene
+  (`src/read/scan.test.ts`: normal, dim, glare, off the guide; run with
+  `--silent=false`) and the real-sticker regression (`classify.test.ts`:
+  dan-01/dan-02 top faces as numbers). Browser end-to-end with a fake
+  camera: `npm run scan:video -- test-photos/scan-video normal` writes a
+  .y4m of five sides; with the preview running on 127.0.0.1:4173,
+  `npm run scan:check -- test-photos/scan-video/normal.y4m` (Edge flags
+  `--use-fake-device-for-media-stream --use-file-for-fake-video-capture`).
+  `npm test` takes ~2 min. In Git Bash set MSYS_NO_PATHCONV=1 before
   `ROUTES=/3x3,... npm run shots` or the first route gets mangled.
 - Restarting the phone server for Dan: Start-Process node scripts/phone.mjs
   -WindowStyle Hidden (stdout to phone.log); the firewall already allows it.
@@ -76,5 +79,5 @@
 
 ## Where things stand
 **Always check `TODO.md` for the current objective before starting work.**
-Round 1 (guided reminder, 3x3 CFOP + 2x2) built 2026-12-09; on Dan's iPad the picture-picking works, the photo flow was confusing. Round 2 built 2026-12-09: the app reads the 3x3 from two photos and jumps to the step; plain words everywhere. Dan's first real photo (dan-01) failed: the outline locked onto the lit keyboard. **Round 2 fix built 2026-12-09** (fit kept near the guide, colours scored while fitting, quality gate → "I couldn't see the cube clearly", white must be bright, honest hold advice): dan-01 now reads OLL 23 (Claude's eye check, Dan to confirm); fake desk scenes 80% right, 0 confidently wrong. **Built, not confirmed on device.** **Current: Dan's device check of the Round 2 fix** (TODO.md, "For Dan to check (Round 2 fix)"). Then Round 3, GAN Bluetooth (Android Chrome only) — only with Dan's go. Dan uses Chrome, not Safari. Nothing is hosted; GitHub Pages only with Dan's OK.
+Round 1 (guided reminder, 3x3 CFOP + 2x2) built 2026-12-09; on Dan's iPad the picture-picking works, the photo flow was confusing. Round 2 (read the 3x3 from two corner-on photos) and its fix failed on both of Dan's real tests (dan-01: keyboard; dan-02: outline drifted onto the table, brown read as yellow) — lining up the outline was the real problem. **Round 2b built 2026-12-10: straight-on face scan with auto-capture, the old reader deleted, the solving step can no longer override clear stickers.** Fake scans: normal 100% right step, off-guide 98.5%, dim 67% (+33% right with red rings), glare 76% (+14% ringed); 0 confidently wrong anywhere. **Built, not confirmed on device** (home screen "Version 2.2"). **Current: Dan's device check of Round 2b** (TODO.md, "For Dan to check (Round 2b)"). Then Round 3, GAN Bluetooth (Android Chrome only) — only with Dan's go. Dan uses Chrome, not Safari. Nothing is hosted; GitHub Pages only with Dan's OK.
 Repo: github.com/danemoll-jpg/cube-solver, local C:\Users\danmo\cube-solver.

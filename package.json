@@ -1,7 +1,7 @@
 {
   "name": "where-was-i",
   "private": true,
-  "version": "0.2.1",
+  "version": "0.2.2",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -12,11 +12,8 @@
     "shots": "node scripts/shots.mjs",
     "gen:f2l": "vite-node scripts/gen-f2l.ts",
     "icons": "node scripts/make-icons.mjs",
-    "photos:fake": "vite-node scripts/make-test-photos.ts test-photos/synthetic 30",
-    "photos:twisty": "node scripts/render-twisty.mjs test-photos/synthetic-twisty",
-    "photos:check": "node scripts/check-read.mjs test-photos",
-    "photos:desk": "vite-node scripts/make-test-photos.ts test-photos/synthetic-desk 30 desk",
-    "photos:decode": "node scripts/decode-photos.mjs test-photos"
+    "scan:video": "vite-node scripts/make-scan-video.ts",
+    "scan:check": "node scripts/check-scan.mjs"
   },
   "dependencies": {
     "cubing": "^0.66.1"

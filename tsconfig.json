@@ -12,5 +12,5 @@
     "noEmit": true
   },
   "include": ["src", "scripts/*.ts"],
-  "exclude": ["scripts/make-test-photos.ts"]
+  "exclude": ["scripts/make-scan-video.ts"]
 }

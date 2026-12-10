@@ -1,7 +1,7 @@
 // Test helper: mid-solve cubes with a known answer (not used by the app).
 import { applyAlg, caseState, invertAlg, reHold, solved, turnAndRename, type State } from "../cube/sim";
 import { cube3 } from "../data/cube3";
-import { rng } from "./synth";
+import { rng } from "./synthface";
 
 export const cases = (id: string) => cube3.stages.find((s) => s.id === id)!.cases!;
 const AUF = ["", "U", "U2", "U'"];

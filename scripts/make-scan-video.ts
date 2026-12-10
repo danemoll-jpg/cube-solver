@@ -1,0 +1,56 @@
+// A fake camera video for the face scan (headless browser check): a table,
+// then the five sides of a known cube shown one after another, straight on,
+// with short gaps while the cube is turned. Edge plays it as the camera with
+// --use-file-for-fake-video-capture. Writes <dir>/<scene>.y4m + expected.txt.
+// Run: npm run scan:video -- [dir] [scene]
+import { mkdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { applyAlg, caseState, reHold, type Face } from "../src/cube/sim";
+import { cube3 } from "../src/data/cube3";
+import { CELL } from "../src/read/faces";
+import { probsFromState } from "../src/read/fit";
+import { findStep, routeFor } from "../src/read/stage";
+import { renderEmpty, renderFace, rng, type Scene } from "../src/read/synthface";
+import type { Img } from "../src/read/colour";
+
+const dir = process.argv[2] ?? "test-photos/scan-video";
+const scene = (process.argv[3] ?? "normal") as Scene;
+mkdirSync(dir, { recursive: true });
+// Dan's case from dan-01/dan-02 (eye check): headlights, OLL 23, with a top turn
+const oll23 = cube3.stages.find((s) => s.id === "oll")!.cases!.find((c) => c.id === "oll-23")!;
+const cube = reHold(applyAlg(caseState(oll23.algs[0]), "U"));
+const truth = probsFromState(cube).map((q) => (Object.keys(q) as Face[]).find((k) => q[k] === 1)!);
+const f = findStep(cube);
+const expected = routeFor(f);
+
+const FPS = 10, UP = 2; // 200 px pictures shown at 400 px
+const R = rng(2026);
+const frames: Img[] = [];
+const hold = (img: Img, secs: number) => { for (let i = 0; i < secs * FPS; i++) frames.push(img); };
+hold(renderEmpty(R), 1.5);
+// red before orange, to check sides are known by their middle, not by order
+for (const side of ["U", "F", "L", "B", "R"] as const) {
+  hold(renderFace(CELL[side].map((i) => truth[i]), R, { scene }), 2.5);
+  hold(renderEmpty(R), 0.8);
+}
+
+const W = 200 * UP;
+const parts: Buffer[] = [Buffer.from(`YUV4MPEG2 W${W} H${W} F${FPS}:1 Ip A1:1 C420jpeg\n`)];
+for (const img of frames) {
+  const Y = Buffer.alloc(W * W), U = Buffer.alloc((W / 2) * (W / 2)), V = Buffer.alloc((W / 2) * (W / 2));
+  for (let y = 0; y < W; y++)
+    for (let x = 0; x < W; x++) {
+      const o = (Math.floor(y / UP) * img.width + Math.floor(x / UP)) * 4;
+      const r = img.data[o], g = img.data[o + 1], b = img.data[o + 2];
+      Y[y * W + x] = Math.max(0, Math.min(255, 0.299 * r + 0.587 * g + 0.114 * b));
+      if (x % 2 === 0 && y % 2 === 0) {
+        const k = (y / 2) * (W / 2) + x / 2;
+        U[k] = Math.max(0, Math.min(255, 128 - 0.168736 * r - 0.331264 * g + 0.5 * b));
+        V[k] = Math.max(0, Math.min(255, 128 + 0.5 * r - 0.418688 * g - 0.081312 * b));
+      }
+    }
+  parts.push(Buffer.from("FRAME\n"), Y, U, V);
+}
+writeFileSync(join(dir, `${scene}.y4m`), Buffer.concat(parts));
+writeFileSync(join(dir, "expected.txt"), expected + "\n");
+console.log(`wrote ${join(dir, scene + ".y4m")} (${frames.length} frames, ${frames.length / FPS} s); expected step ${expected}`);
