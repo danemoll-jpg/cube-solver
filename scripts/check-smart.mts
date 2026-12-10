@@ -5,7 +5,7 @@
 import { chromium } from "playwright-core";
 type Page = Awaited<ReturnType<Awaited<ReturnType<typeof chromium.launch>>["newPage"]>>;
 import { existsSync, mkdirSync } from "node:fs";
-import { caseState, parseAlg, moveToString, solved } from "../src/cube/sim";
+import { applyAlg, caseState, parseAlg, moveToString, solved } from "../src/cube/sim";
 import { cube3 } from "../src/data/cube3";
 import { moveFromCube, toCube } from "../src/smart/facelets";
 
@@ -126,6 +126,37 @@ await p4.goto(`${base}?fakecube=${toCube(solved())}#/3x3`);
 await p4.click("[data-smart-connect]");
 h = await waitHash(p4, (x) => x === "#/3x3/found");
 results.solvedScreen = h === "#/3x3/found" && ((await p4.locator("main").textContent()) ?? "").includes("solved");
+
+// 9. "Send what the cube says": posts the cube's own string, model and protocol to the PC
+let posted: Record<string, unknown> | null = null;
+await p4.route("**/save-reading", async (r) => { posted = JSON.parse(r.request().postData() ?? "null"); await r.fulfill({ status: 200, body: '{"ok":true}' }); });
+await play(p4, "R U");
+await p4.waitForTimeout(1200);
+await p4.evaluate(() => { location.hash = "#/3x3/smart"; });
+await p4.click("[data-smart-send]");
+await p4.waitForTimeout(800);
+const pp = posted as Record<string, unknown> | null;
+results.sendCubeSays = !!pp && pp.kind === "smart-cube" && typeof pp.facelets === "string" && pp.protocol === "fake" && pp.model === "Fake cube"
+  && Array.isArray(pp.lastMoves) && (pp.lastMoves as unknown[]).length === 2 && ((await p4.locator("[data-smart-send]").textContent()) ?? "").includes("Sent");
+await p4.screenshot({ path: `${out}/9-send.png`, fullPage: true });
+
+// 10. a cube that has lost track (says scrambled): the reset offer is in plain sight, and works
+const p5 = await ctx.newPage();
+watch(p5);
+await p5.goto(`${base}?fakecube=${toCube(applyAlg(solved(), "R U F' L2 D B R2"))}#/3x3`);
+await p5.click("[data-smart-connect]");
+await waitHash(p5, (x) => x !== "#/3x3/smart" && x !== "#/3x3", 8000);
+await p5.waitForTimeout(500);
+results.landsOn = await hash(p5);
+const offer = p5.locator("#smartbar [data-smart-reset]");
+const box = await offer.boundingBox();
+results.resetVisibleNoScroll = !!box && box.y >= 0 && box.y + box.height <= 844 && (await bar(p5)).includes("Cube looks scrambled? If it's actually solved, tap this");
+await p5.screenshot({ path: `${out}/10-scrambled-offer.png` });
+await offer.click();
+const h10 = await waitHash(p5, (x) => x === "#/3x3/found", 5000);
+results.resetGivesSolved = h10 === "#/3x3/found" && ((await p5.locator("main").textContent()) ?? "").includes("solved") && !(await bar(p5)).includes("looks scrambled");
+await p5.screenshot({ path: `${out}/11-after-reset.png` });
+results.landsOn = String(results.landsOn) === "" ? false : true;
 
 const ok = Object.values(results).every((v) => v === true) && errors.length === 0;
 console.log(JSON.stringify({ case: oll.id, results, errors, ok }, null, 1));

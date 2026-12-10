@@ -16,6 +16,8 @@ export interface LinkEvents {
 export interface CubeLink {
   /** Bluetooth name, e.g. "GAN12ui_1A2B". */
   name: string;
+  /** Which GAN protocol it speaks (Gen2 / Gen3 / Gen4), if known. */
+  protocol?: string;
   ask(what: "FACELETS" | "BATTERY" | "HARDWARE" | "RESET"): Promise<void>;
   disconnect(): Promise<void>;
 }
@@ -41,14 +43,27 @@ export async function connectGan(on: LinkEvents, askCode: AskCode): Promise<Cube
   });
   return {
     name: conn.deviceName,
+    protocol: await protocolOf(conn).catch(() => "unknown"),
     ask: (what) => conn.sendCubeCommand({ type: `REQUEST_${what}` } as Parameters<typeof conn.sendCubeCommand>[0]),
     disconnect: () => conn.disconnect(),
   };
 }
 
+/** GAN protocol generation, from the Bluetooth services the cube offers (for "Send what the cube says"). */
+async function protocolOf(conn: unknown): Promise<string> {
+  const device = (conn as { device?: BluetoothDevice }).device;
+  const services = (await device?.gatt?.getPrimaryServices()) ?? [];
+  const ids = services.map((x) => x.uuid.toLowerCase());
+  if (ids.some((u) => u.startsWith("6e400001"))) return "Gen2";
+  if (ids.some((u) => u.startsWith("8653000a"))) return "Gen3";
+  if (ids.some((u) => u.startsWith("00000010-0000-fff7"))) return "Gen4";
+  return "unknown";
+}
+
 /** A pretend cube, for tests and the headless browser check (URL ?fakecube). */
 export class FakeCube implements CubeLink {
   name = "GAN-FAKE";
+  protocol = "fake";
   battery = 77;
   model = "Fake cube";
   /** Set to false to act like a cube with the wrong code (sends nothing). */

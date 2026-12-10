@@ -17,7 +17,7 @@ const listRoute = (p: Puzzle) => (p.id === "3x3" ? "/3x3/pick" : `/${p.id}`);
 
 registerSW({ immediate: true });
 /** Shown on the home screen; bump it with every build Dan should check. */
-const VERSION = "2.3";
+const VERSION = "2.4";
 
 const app = document.getElementById("app")!;
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
@@ -278,7 +278,7 @@ app.addEventListener("change", async (e) => {
   if (t.dataset.scanfile !== undefined && t.files?.[0]) await flow.onScanFile(t.files[0]);
 });
 
-smart.init(() => { keepScroll = true; render(); });
+smart.init(() => { keepScroll = true; render(); }, VERSION);
 window.addEventListener("hashchange", render);
 // Reopening the app after a break: go straight back to the pinned step.
 const pin = store.getPin();

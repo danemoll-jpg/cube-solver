@@ -1,5 +1,7 @@
 // Smart cube: the cube's strings and moves -> the app's cube -> the step.
 // Everything here uses the fake cube; no Bluetooth.
+// @ts-ignore -- Node built-in (tests run in Node; the app has no Node types)
+import { createRequire } from "node:module";
 import { describe, expect, it } from "vitest";
 import { applyAlg, caseState, colourAt, parseAlg, reHold, solved, type State } from "../cube/sim";
 import { findStep } from "../read/stage";
@@ -160,3 +162,49 @@ function ollSolved(s: State) {
   for (const x of [-1, 0, 1]) for (const z of [-1, 0, 1]) if (colourAt(s, [x, 1, z], [0, 1, 0]) !== "U") return false;
   return true;
 }
+
+describe("against gan-web-bluetooth's own facelet function", () => {
+  // Kociemba's cubie moves (corners URF UFL ULB UBR DFR DLF DBL DRB, edges UR UF UL UB DR DF DL DB FR FL BL BR):
+  // the library's toKociembaFacelets(cp, co, ep, eo) turns these into the string every GAN generation sends.
+  type Cubie = { cp: number[]; co: number[]; ep: number[]; eo: number[] };
+  const z8 = Array(8).fill(0), z12 = Array(12).fill(0), i12 = [...Array(12).keys()];
+  const BASIC: Record<string, Cubie> = {
+    U: { cp: [3, 0, 1, 2, 4, 5, 6, 7], co: z8, ep: [3, 0, 1, 2, 4, 5, 6, 7, 8, 9, 10, 11], eo: z12 },
+    R: { cp: [4, 1, 2, 0, 7, 5, 6, 3], co: [2, 0, 0, 1, 1, 0, 0, 2], ep: [8, 1, 2, 3, 11, 5, 6, 7, 4, 9, 10, 0], eo: z12 },
+    F: { cp: [1, 5, 2, 3, 0, 4, 6, 7], co: [1, 2, 0, 0, 2, 1, 0, 0], ep: [0, 9, 2, 3, 4, 8, 6, 7, 1, 5, 10, 11], eo: [0, 1, 0, 0, 0, 1, 0, 0, 1, 1, 0, 0] },
+    D: { cp: [0, 1, 2, 3, 5, 6, 7, 4], co: z8, ep: [0, 1, 2, 3, 5, 6, 7, 4, 8, 9, 10, 11], eo: z12 },
+    L: { cp: [0, 2, 6, 3, 4, 1, 5, 7], co: [0, 1, 2, 0, 0, 2, 1, 0], ep: [0, 1, 10, 3, 4, 5, 9, 7, 8, 2, 6, 11], eo: z12 },
+    B: { cp: [0, 1, 3, 7, 4, 5, 2, 6], co: [0, 0, 1, 2, 0, 0, 2, 1], ep: [0, 1, 2, 11, 4, 5, 6, 10, 8, 9, 3, 7], eo: [0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 1, 1] },
+  };
+  const mul = (a: Cubie, b: Cubie): Cubie => ({
+    cp: b.cp.map((p) => a.cp[p]), co: b.cp.map((p, i) => (a.co[p] + b.co[i]) % 3),
+    ep: b.ep.map((p) => a.ep[p]), eo: b.ep.map((p, i) => (a.eo[p] + b.eo[i]) % 2),
+  });
+  // the library's CommonJS build (its ESM build needs a bundler for aes-js)
+  const lib = () => createRequire(import.meta.url)("gan-web-bluetooth") as typeof import("gan-web-bluetooth");
+  const SOLVED_C: Cubie = { cp: [...Array(8).keys()], co: z8, ep: i12, eo: z12 };
+
+  it("the cubie moves reproduce the library's documented F R example", async () => {
+    const { toKociembaFacelets } = lib();
+    const c = mul(mul(SOLVED_C, BASIC.F), BASIC.R);
+    expect(c.cp).toEqual([0, 5, 2, 1, 7, 4, 6, 3]);
+    expect(toKociembaFacelets(c.cp, c.co, c.ep, c.eo)).toBe("UUFUUFLLFUUURRRRRRFFRFFDFFDRRBDDBDDBLLDLLDLLDLBBUBBUBB");
+  }, 60_000); // first load of the library is slow
+
+  it("200 random turn sequences: the library's string = our cube after the same turns", async () => {
+    const { toKociembaFacelets } = lib();
+    let seed = 12345;
+    const rnd = (n: number) => ((seed = (seed * 1103515245 + 12345) % 2 ** 31), seed % n);
+    for (let k = 0; k < 200; k++) {
+      const moves: string[] = [];
+      for (let j = 0; j < 1 + rnd(30); j++) moves.push("URFDLB"[rnd(6)] + ["", "'", "2"][rnd(3)]);
+      let c = SOLVED_C;
+      for (const m of moves) for (let t = 0; t < (m.endsWith("'") ? 3 : m.endsWith("2") ? 2 : 1); t++) c = mul(c, BASIC[m[0]]);
+      const lib = toKociembaFacelets(c.cp, c.co, c.ep, c.eo);
+      const raw = applyAlg(solved(), moves.join(" ")); // the cube's own hold and names
+      expect(stateToKociemba(raw), moves.join(" ")).toBe(lib);
+      // and the app reads it as the same cube turned with white<->yellow, red<->orange
+      expect(same(fromCube(lib), applyAlg(solved(), moves.map(moveFromCube).join(" ")))).toBe(true);
+    }
+  });
+});

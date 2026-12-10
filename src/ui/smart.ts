@@ -3,6 +3,7 @@
 // the app jumps to the next step and keeps following as Dan turns the cube.
 // Works in Chrome on Android and on a PC (not on the iPad: no Web Bluetooth).
 // The fake cube (URL ?fakecube) stands in for a real one in tests.
+import { stateToKociemba } from "../smart/facelets";
 import { Follower } from "../smart/follow";
 import { canBluetooth, connectGan, FakeCube, type CubeLink, type LinkEvents } from "../smart/link";
 import * as store from "../store";
@@ -34,6 +35,9 @@ let settleTimer: number | null = null;
 let waitTimer: number | null = null;
 let batteryTimer: number | null = null;
 let rerender: () => void = () => {};
+let appVersion = "";
+/** What the cube said, for "Send what the cube says": its first and latest strings and the last turns. */
+let said: { first: string | null; last: string | null; strings: number; moves: { m: string; at: number }[] } = { first: null, last: null, strings: 0, moves: [] };
 /** Counts connections, so events from an old one are ignored. */
 let gen = 0;
 
@@ -42,7 +46,7 @@ const isFake = () => new URLSearchParams(location.search).has("fakecube");
 export const available = () => canBluetooth() || isFake();
 export const active = () => status !== "off";
 
-export function init(render: () => void) { rerender = render; }
+export function init(render: () => void, version = "") { rerender = render; appVersion = version; }
 
 // ---------- connecting ----------
 /** Tapped "Connect": must run straight from the tap (the browser's cube list needs it). */
@@ -56,16 +60,21 @@ export function connect() {
   pending = false;
   battery = null;
   model = "";
+  said = { first: null, last: null, strings: 0, moves: [] };
   const mine = ++gen;
   const live = () => mine === gen && link !== null;
   const on: LinkEvents = {
     facelets: (str) => {
-      if (!live() || !follower.facelets(str)) return;
+      if (!live()) return;
+      said.first ??= str; said.last = str; said.strings++;
+      if (!follower.facelets(str)) return;
       if (status === "waiting") { status = "on"; clearWait(); refresh(); }
       settleSoon(0);
     },
     move: (m) => {
       if (!live()) return;
+      said.moves.push({ m, at: Date.now() });
+      if (said.moves.length > 50) said.moves.shift();
       if (!follower.move(m)) { void link?.ask("FACELETS").catch(() => undefined); return; }
       settleSoon(SETTLE_MS);
     },
@@ -219,10 +228,11 @@ function settle() {
     lastRoute = r.route;
     if (here !== r.route) { location.hash = "#" + r.route; return; }
   }
-  if (here !== r.route) return; // Dan is looking at something else; the step hasn't changed
+  if (here !== r.route) return refreshBar(); // Dan is looking at something else; the step hasn't changed
   if (here === "/3x3/found") return rerender();
   const note = document.querySelector("main .found:not(.big)");
   if (note) note.outerHTML = `<div class="found">${store.getFound()?.extra ?? ""}<p>${store.getFound()?.text ?? ""}</p></div>`;
+  refreshBar();
 }
 
 export function togglePause() {
@@ -231,11 +241,39 @@ export function togglePause() {
   refreshBar();
 }
 
+/** "Send what the cube says": everything the cube sent, to the PC (only when Dan taps it). */
+export async function sendCube() {
+  const cube = follower.cube();
+  const step = follower.step(store.getMode("3x3"));
+  const json = JSON.stringify({
+    app: "where-was-i", version: appVersion, kind: "smart-cube", at: new Date().toISOString(),
+    status, name, model, protocol: link?.protocol ?? null, battery,
+    // the cube's own strings (white top, URFDLB) and the app's reading of the latest (yellow top)
+    firstFacelets: said.first, facelets: said.last, stringsReceived: said.strings,
+    appCube: cube ? stateToKociemba(cube) : null, step: step?.route ?? null, stepKind: step?.found.kind ?? null,
+    movesSinceString: follower.moves, lastMoves: said.moves,
+    agent: navigator.userAgent,
+  }, null, 1);
+  const btn = document.querySelector<HTMLElement>("[data-smart-send]");
+  try {
+    const res = await fetch("/save-reading", { method: "POST", headers: { "Content-Type": "application/json" }, body: json });
+    if (res.ok) { if (btn) btn.textContent = "Sent to your PC ✓"; return; }
+  } catch { /* not served from the PC: download it instead */ }
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([json], { type: "application/json" }));
+  a.download = `smart-cube-${Date.now()}.json`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  if (btn) btn.textContent = "Saved as a file ✓";
+}
+
 /** "My cube is solved, but the app says it isn't": the cube remembers this as solved. */
 export async function resetSolved() {
   if (!link) return;
   await link.ask("RESET").catch(() => undefined);
+  said.moves = [];
   await link.ask("FACELETS").catch(() => undefined);
+  lastRoute = null; // show the (now solved) cube even if Dan is elsewhere
 }
 
 // ---------- on screen ----------
@@ -260,11 +298,21 @@ function bar_(): string {
   let inner: string;
   if (status === "on")
     inner = `🔗 <b>${cubeName()}</b>${batteryText()} · ${paused ? (pending ? "Paused — your cube has moved on" : "Paused") : "Following your turns"}
-      <button type="button" class="chip small" data-smart-pause aria-pressed="${paused}">${paused ? "Follow again" : "Pause following"}</button>`;
+      <button type="button" class="chip small" data-smart-pause aria-pressed="${paused}">${paused ? "Follow again" : "Pause following"}</button>
+      ${resetOffer()}`;
   else if (status === "lost") inner = `The smart cube disconnected. <button type="button" class="chip small" data-smart-connect>Connect again</button>`;
   else if (status === "error") inner = `${esc(error)} <a href="#/3x3/smart">More</a>`;
   else inner = `🔗 Connecting to the smart cube… <a href="#/3x3/smart">More</a>`;
   return `<div id="smartbar" class="banner smartbar">${inner}</div>`;
+}
+/** Right after connecting, if the cube says it isn't solved: it may just have lost track. */
+function looksOff(): boolean {
+  const r = follower.step(store.getMode("3x3"));
+  return !!r && r.found.kind !== "solved" && said.moves.length < 3;
+}
+function resetOffer(): string {
+  const btn = `<button type="button" class="chip small reset" data-smart-reset>My cube is solved — reset it</button>`;
+  return looksOff() ? `<p class="reset-line">Cube looks scrambled? If it's actually solved, tap this: ${btn}</p>` : `<span class="reset-line quiet">${btn}</span>`;
 }
 export const bar = () => (status === "off" ? "" : bar_());
 
@@ -323,13 +371,12 @@ export function screen(header: Header): string {
         <div class="actions">
           <a class="btn big" href="#${lastRoute ?? "/3x3/smart"}">Show my next step</a>
           <button type="button" class="chip" data-smart-pause aria-pressed="${paused}">${paused ? "Follow again" : "Pause following"}</button>
+          <button type="button" class="chip" data-smart-reset>My cube is solved — reset it</button>
           <button type="button" class="chip" data-smart-disconnect>Disconnect</button>
         </div>
         <p class="hint-line">As you turn the cube, the step changes by itself. Pause following if the screen moves on while you're reading.</p>
-        <details class="algs"><summary>The app says the wrong step?</summary><ul class="tips">
-          <li>A smart cube can lose track if it was turned while switched off. If your cube is <b>really solved</b> right now, tap below and the cube will remember this as solved.</li>
-          <li><button type="button" class="chip" data-smart-reset>My cube is solved right now</button></li>
-        </ul></details>`;
+        <p class="hint-line">Wrong step? A smart cube can lose track if it was turned while switched off. If your cube is <b>really solved</b> right now, tap “My cube is solved — reset it”.</p>
+        <p class="small-links"><button type="button" class="linkish" data-smart-send>Send what the cube says</button></p>`;
       break;
     }
   }
@@ -359,5 +406,6 @@ export function onClick(t: HTMLElement): boolean {
   if (t.closest("[data-smart-retype]")) { retypeCode(); return true; }
   if (t.closest("[data-smart-cancel]")) { submitCode(null); return true; }
   if (t.closest("[data-smart-reset]")) { void resetSolved(); return true; }
+  if (t.closest("[data-smart-send]")) { void sendCube(); return true; }
   return false;
 }

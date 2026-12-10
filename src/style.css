@@ -124,3 +124,7 @@ main.camera { padding-top: 8px; }
 .codeform { display: flex; gap: 8px; margin: 8px 0 12px; }
 .codeform input { flex: 1; min-width: 0; font-size: 18px; padding: 12px; border: 1px solid var(--line); border-radius: 12px; font-family: ui-monospace, monospace; letter-spacing: .04em; }
 main.smart .btn.big { margin: 10px 0; }
+.smartbar .reset-line { flex-basis: 100%; margin: 4px 0 0; color: var(--ink); font-weight: 600; }
+.smartbar .reset-line .chip { margin: 6px 0 0; display: block; background: #fff4e5; border-color: #f5c26b; color: #6b4300; }
+.smartbar .reset-line.quiet { font-weight: 400; }
+.smartbar .reset-line.quiet .chip { background: var(--card); border-color: var(--line); color: var(--ink); display: inline-block; }
