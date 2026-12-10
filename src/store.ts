@@ -63,3 +63,11 @@ export const getSlow = () => get<boolean>("slow", false);
 export const setSlow = (v: boolean) => set("slow", v);
 export const getLoop = () => get<boolean>("loop", false);
 export const setLoop = (v: boolean) => set("loop", v);
+
+/** The smart cube last connected (so Dan can tell us the model). */
+export interface SmartCube { name: string; model: string; at: number }
+export const getSmartCube = () => get<SmartCube | null>("smartcube", null);
+export const setSmartCube = (c: SmartCube | null) => set("smartcube", c);
+/** Each smart cube's code (its Bluetooth MAC address), by its Bluetooth name. Only if Dan typed it. */
+export const getCubeCode = (name: string) => get<string | null>(`cubecode.${name}`, null);
+export const setCubeCode = (name: string, code: string | null) => set(`cubecode.${name}`, code);

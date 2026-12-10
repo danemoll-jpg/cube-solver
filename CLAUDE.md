@@ -12,6 +12,10 @@
   Kilominx, Gigaminx, Master Tetraminx (plus Skewb, FTO, Clock). Through its
   experimental puzzle-geometry also Teraminx/Petaminx and bigger minxes, and
   Master/Professor Pyraminx. **Not supported: Square-2.**
+- gan-web-bluetooth 3.0.2 (afedotov, MIT; pulls rxjs 7 + aes-js) for GAN
+  smart cubes over Web Bluetooth (Gen2/Gen3/Gen4: GAN356 i Carry / i3 /
+  i Carry 2, GAN12 ui / Maglev, GAN14 ui, Mini ui, MoYu AI 2023). Web
+  Bluetooth = Chrome on Android and PCs only; never on the iPad.
 - Colour scheme everywhere: yellow top, white bottom, green front, orange
   right, red left, blue back. Animations get it from setup "z2" on
   cubing.js's white-top cube.
@@ -42,11 +46,21 @@
   them) live in `src/read/classify.ts`, `grid.ts`, `scan.ts`.
   The old corner-on two-photo reader was deleted in Round 2b (git history,
   commit 4e4a7a2); "Pick it myself" is the fallback.
+- Smart cube (3x3, `src/smart/`, `src/ui/smart.ts`, Round 3): the cube's
+  54-letter string is white-top/red-right; `facelets.ts` turns it into the
+  app's cube (z2: white↔yellow, red↔orange). Moves are followed and the step
+  updates 0.7 s after the last turn (never mid-alg), with "Pause following".
+  Same step finder as the face scan; no "Is this your cube?" (exact state).
+  The cube's code (MAC) is asked only if the library can't get it, and is
+  saved per cube on the device. Never connect to a real Bluetooth device
+  from the PC; test with the fake cube (`FakeCube`, URL `?fakecube=<54
+  letters>` or `?fakecube=silent`).
 - Screen text: plain words only. Stage/case names (OLL, F2L, Sune, T-perm…)
   appear only as small grey labels. Each stage has a plain `title`.
 - Mark anything unverified on a real phone as "built, not confirmed on device".
 - Everything saved stays on the device (localStorage: pin, last face
-  scan incl. a small picture of each side, "I use this" ticks, 2-look switch). "Share what
+  scan incl. a small picture of each side, "I use this" ticks, 2-look switch,
+  last smart cube's name/model, each smart cube's code). "Share what
   the app saw" only sends a file when Dan taps it.
 
 ## Commands
@@ -60,6 +74,9 @@
 - Headless checks (no windows): `npx vite preview --host 127.0.0.1` in the
   background, then `npm run shots -- <dir>` (phone-size screenshots, Edge
   headless) and `node scripts/check-pwa.mjs` (offline + pin).
+- Smart cube check (fake cube, no Bluetooth): `npm test` runs
+  `src/smart/smart.test.ts`; with the preview running on 127.0.0.1:4173,
+  `npm run smart:check` (headless Edge, screenshots in shots-tmp/smart).
 - `npm run gen:f2l` — regenerate the F2L algs (prints them for cube3.ts).
 - Face scan checks: `npm test` prints the fake-scan accuracy per scene
   (`src/read/scan.test.ts`: normal, dim, glare, off the guide; run with
@@ -79,5 +96,6 @@
 
 ## Where things stand
 **Always check `TODO.md` for the current objective before starting work.**
-Round 1 (guided reminder, 3x3 CFOP + 2x2) built 2026-12-09; on Dan's iPad the picture-picking works, the photo flow was confusing. Round 2 (read the 3x3 from two corner-on photos) and its fix failed on both of Dan's real tests (dan-01: keyboard; dan-02: outline drifted onto the table, brown read as yellow) — lining up the outline was the real problem. **Round 2b built 2026-12-10: straight-on face scan with auto-capture, the old reader deleted, the solving step can no longer override clear stickers.** Fake scans: normal 100% right step, off-guide 98.5%, dim 67% (+33% right with red rings), glare 76% (+14% ringed); 0 confidently wrong anywhere. **Built, not confirmed on device** (home screen "Version 2.2"). **Current: Dan's device check of Round 2b** (TODO.md, "For Dan to check (Round 2b)"). Then Round 3, GAN Bluetooth (Android Chrome only) — only with Dan's go. Dan uses Chrome, not Safari. Nothing is hosted; GitHub Pages only with Dan's OK.
+Finished rounds (1, 2, 2 fix) are in `TODO-ARCHIVE.md`, word for word.
+Round 1 (guided reminder, 3x3 CFOP + 2x2) built 2026-12-09; on Dan's iPad the picture-picking works, the photo flow was confusing. Round 2 (read the 3x3 from two corner-on photos) and its fix failed on both of Dan's real tests (dan-01: keyboard; dan-02: outline drifted onto the table, brown read as yellow) — lining up the outline was the real problem. **Round 2b built 2026-12-10: straight-on face scan with auto-capture, the old reader deleted, the solving step can no longer override clear stickers.** Fake scans: normal 100% right step, off-guide 98.5%, dim 67% (+33% right with red rings), glare 76% (+14% ringed); 0 confidently wrong anywhere. Dan's check of 2b: "it's fine" (no scan sent yet). **Round 3 built 2026-12-10: "Connect my smart cube" (GAN over Web Bluetooth), follows the cube live with Pause; tested only with the fake cube (unit tests + 18/18 headless browser checks). Built, not confirmed on device** (home screen "Version 2.3 — smart cube"). **Current: Dan's check of Round 3 with his charged GAN cube in Chrome on Android and the PC** (TODO.md, "For Dan to check (Round 3)"); the cube model is still unknown. Dan uses Chrome, not Safari. Nothing is hosted; GitHub Pages only with Dan's OK.
 Repo: github.com/danemoll-jpg/cube-solver, local C:\Users\danmo\cube-solver.

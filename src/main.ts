@@ -9,6 +9,7 @@ import * as store from "./store";
 import { mountPlayer } from "./ui/player";
 import { stopCamera } from "./ui/camera";
 import * as flow from "./ui/scanflow";
+import * as smart from "./ui/smart";
 const foundNote = flow.foundNote;
 
 /** The picture list for a puzzle (the 3x3's first screen is "show me your cube"). */
@@ -16,7 +17,7 @@ const listRoute = (p: Puzzle) => (p.id === "3x3" ? "/3x3/pick" : `/${p.id}`);
 
 registerSW({ immediate: true });
 /** Shown on the home screen; bump it with every build Dan should check. */
-const VERSION = "2.2";
+const VERSION = "2.3";
 
 const app = document.getElementById("app")!;
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
@@ -98,7 +99,7 @@ function home() {
   ).join("");
   const later = LATER.map((l) => `<div class="tile off" aria-disabled="true">${laterIcon(l.icon)}<span>${esc(l.name)}</span><small>later</small></div>`).join("");
   return `${header("Where was I?")}
-    <main><p class="lead">Which puzzle are you solving?</p><div class="tiles">${puzzles}${later}</div><p class="version">Version ${VERSION} — scan one side at a time</p></main>`;
+    <main><p class="lead">Which puzzle are you solving?</p><div class="tiles">${puzzles}${later}</div><p class="version">Version ${VERSION} — smart cube</p></main>`;
 }
 
 function laterIcon(kind: string) {
@@ -194,11 +195,12 @@ function render() {
   if (!scan) { flow.stopLoop(); stopCamera(); }
   let html: string;
   if (!p) html = home();
-  else if (p.id === "3x3" && !sid) html = flow.readStart(header, isoSvg(solved(), 3, "full", "top", 120));
+  else if (p.id === "3x3" && !sid) html = flow.readStart(header, isoSvg(solved(), 3, "full", "top", 120), smart.startButton());
   else if (scan) {
     html = flow.scanScreen(header, kind);
     if (kind === "new") history.replaceState(null, "", "#/3x3/scan"); // a reload continues, not restarts
   }
+  else if (p.id === "3x3" && sid === "smart") html = smart.screen(header);
   else if (p.id === "3x3" && sid === "check") html = flow.checkScreen(header);
   else if (p.id === "3x3" && sid === "found") html = flow.foundScreen(header);
   else if (!st) html = whereAmI(p);
@@ -209,7 +211,10 @@ function render() {
     const c = st.cases?.find((x) => x.id === id);
     html = c ? card(p, st, c) : stageScreen(p, st);
   } else html = stageScreen(p, st);
+  // while a smart cube is connected, a strip on every 3x3 screen says so (and has Pause)
+  if (p?.id === "3x3" && sid !== "smart" && !scan) html = html.replace(/<main[^>]*>/, (m) => m + smart.bar());
   app.innerHTML = html;
+  if (p?.id === "3x3" && sid === "smart") smart.afterRender();
   if (!keepScroll) window.scrollTo(0, 0);
   keepScroll = false;
   if (scan) flow.startScanScreen();
@@ -225,6 +230,7 @@ let keepScroll = false;
 
 app.addEventListener("click", (e) => {
   const t = e.target as HTMLElement;
+  if (smart.onClick(t)) return;
   const pinBtn = t.closest<HTMLElement>("[data-pin]");
   if (pinBtn) {
     const r = pinBtn.dataset.pin!;
@@ -272,6 +278,7 @@ app.addEventListener("change", async (e) => {
   if (t.dataset.scanfile !== undefined && t.files?.[0]) await flow.onScanFile(t.files[0]);
 });
 
+smart.init(() => { keepScroll = true; render(); });
 window.addEventListener("hashchange", render);
 // Reopening the app after a break: go straight back to the pinned step.
 const pin = store.getPin();

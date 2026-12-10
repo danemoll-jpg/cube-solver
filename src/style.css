@@ -116,3 +116,11 @@ main.camera { padding-top: 8px; }
 .side-name { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; font-size: 15px; }
 .chip.small { font-size: 13px; padding: 6px 10px; }
 .btn[disabled] { opacity: .55; cursor: default; }
+/* smart cube (Round 3) */
+.btn.alt { background: var(--card); color: var(--accent); margin-top: 6px; }
+.smartbar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.smartbar .chip.small { margin-left: auto; }
+.hint-line.center { text-align: center; margin-top: 10px; }
+.codeform { display: flex; gap: 8px; margin: 8px 0 12px; }
+.codeform input { flex: 1; min-width: 0; font-size: 18px; padding: 12px; border: 1px solid var(--line); border-radius: 12px; font-family: ui-monospace, monospace; letter-spacing: .04em; }
+main.smart .btn.big { margin: 10px 0; }

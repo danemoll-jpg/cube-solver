@@ -5,7 +5,7 @@
 // captures by itself (buzz + flash). Yellow first, then the four sides in
 // any order. Then "Is this your cube?" and straight on to the step.
 import { isoSvg, llSvg, COLOURS } from "../cube/draw";
-import { applyAlg, type Face } from "../cube/sim";
+import { applyAlg, type Face, type State } from "../cube/sim";
 import type { RGB } from "../read/colour";
 import { faceletsOfSlot, readFaces, SLOTS, type FaceReading, type Layout, type Scans, type Slot } from "../read/faces";
 import { cellCentres, findGrid, isUneven, nominalGrid, SCAN_SIZE, type Grid, type GridRead } from "../read/grid";
@@ -30,13 +30,14 @@ let redo: Slot | null = null;
 let editing = false;
 
 /** Start screen of the 3x3: one big button. Picking by pictures stays as a second choice. */
-export function readStart(header: Header, solvedPic: string): string {
+export function readStart(header: Header, solvedPic: string, smartButton = ""): string {
   const last = store.getRead();
   const again = last ? `<a class="row small" href="#/3x3/check"><span>See what the app read last time<small>${esc(when(last.at))}</small></span></a>` : "";
   return `${header("3x3 cube", "/")}<main>
     <div class="hero">${solvedPic}
       <p class="lead">Show me each side of your cube, one at a time, and I'll show you the next step.</p>
       <a class="btn big" href="#/3x3/scan/new">📷 Show me your cube</a>
+      ${smartButton}
     </div>
     <a class="row" href="#/3x3/pick"><span>Pick it myself from pictures<small>if the camera doesn't work</small></span></a>
     ${again}</main>`;
@@ -337,12 +338,14 @@ export function onYes(): string {
     return "/3x3/found";
   }
   const route = ["solved", "turn-top", "f2l-stuck"].includes(f.kind) ? "/3x3/found" : routeFor(f);
-  store.setFound({ route, ...noteFor(f, r), at: Date.now() });
+  store.setFound({ route, ...noteFor(f, r.fit.state), at: Date.now() });
   return route;
 }
 
-function noteFor(f: Found, r: FaceReading): { text: string; extra?: string } {
-  const s = r.fit.state;
+/** The note on the step: what the scan (or the smart cube) found. */
+export function noteFor(f: Found, s: State, from: "scan" | "cube" = "scan"): { text: string; extra?: string } {
+  const From = from === "cube" ? "From your cube" : "From your scan";
+  const again = from === "cube" ? "and the smart cube will show me" : "then show me the cube again";
   switch (f.kind) {
     case "solved":
       return { text: "Your cube is solved! 🎉", extra: isoSvg(s, 3, "full", "top", 120) };
@@ -351,18 +354,18 @@ function noteFor(f: Found, r: FaceReading): { text: string; extra?: string } {
       return { text: `Almost there: just turn the top ${how} and every side will match.`, extra: llSvg(s, 3, "full", 110) };
     }
     case "cross":
-      return { text: "From your scan: the white cross on the bottom isn't finished yet (a side's bottom row doesn't match its middle colour)." };
+      return { text: `${From}: the white cross on the bottom isn't finished yet (a side's bottom row doesn't match its middle colour).` };
     case "f2l": {
       const left = f.slotsLeft === 1 ? "It's the last gap." : `(${f.slotsLeft} gaps left.)`;
       return {
-        text: `From your scan: turn the whole cube so <b>${COLOUR_WORD[f.front]}</b> faces you and <b>${COLOUR_WORD[f.right]}</b> is on your right, yellow still on top (like this). The gap to fill is then at the front, on the right. ${left} <small>The pictures below may show other colours: match the shape.</small>`,
+        text: `${From}: turn the whole cube so <b>${COLOUR_WORD[f.front]}</b> faces you and <b>${COLOUR_WORD[f.right]}</b> is on your right, yellow still on top (like this). The gap to fill is then at the front, on the right. ${left} <small>The pictures below may show other colours: match the shape.</small>`,
         extra: isoSvg(f.hold ? applyAlg(s, f.hold) : s, 3, "full", "top", 110),
       };
     }
     case "f2l-stuck":
-      return { text: "A piece you need is stuck in the wrong gap. Lift it out to the top (turn that side up, turn the top, turn the side back), then show me the cube again.", extra: isoSvg(s, 3, "full", "top", 120) };
+      return { text: `A piece you need is stuck in the wrong gap. Lift it out to the top (turn that side up, turn the top, turn the side back), ${again}.`, extra: isoSvg(s, 3, "full", "top", 120) };
     case "case":
-      return { text: "From your scan: this is your next step. Your top looks like this:", extra: llSvg(s, 3, "full", 96) };
+      return { text: `${From}: this is your next step. Your top looks like this:`, extra: llSvg(s, 3, "full", 96) };
   }
 }
 
