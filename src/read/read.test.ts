@@ -73,7 +73,7 @@ describe("reading fake photos", () => {
       let right = 0, stickers = 0, stickerRight = 0;
       const wrong: string[] = [];
       cubes.forEach(({ name, s }, n) => {
-        const r = readPhotos(renderPhoto(s, 1, n * 13 + (hard ? 5 : 0), { hard }), renderPhoto(s, 2, n * 13 + (hard ? 5 : 0), { hard }));
+        const r = readPhotos(renderPhoto(s, 1, n * 13 + (hard ? 5 : 0), { hard }), renderPhoto(s, 2, n * 13 + (hard ? 5 : 0), { hard }), { wide: true });
         const truth = fitCube(probsFromState(s)).colours;
         truth.forEach((c, i) => { stickers++; if (r.fit.colours[i] === c) stickerRight++; });
         let ok = false;

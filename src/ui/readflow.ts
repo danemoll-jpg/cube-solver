@@ -34,7 +34,7 @@ export function readStart(header: Header, solvedPic: string): string {
 
 export function cameraScreen(header: Header, n: 1 | 2): string {
   const words = n === 1
-    ? `Hold the cube with <b>yellow on top</b>, <b>green on the left</b> and <b>orange on the right</b>. Fit it inside the outline.`
+    ? `Hold the cube with <b>yellow on top</b>, <b>green on the left</b> and <b>orange on the right</b>. Get it roughly inside the outline — it doesn't need to be exact.`
     : `Now turn the whole cube round so <b>blue is on the left</b> and <b>red on the right</b>. Yellow stays on top.`;
   return `${header(`Photo ${n} of 2`, n === 1 ? "/3x3" : "/3x3/look/1")}<main class="camera">
     <p class="lead">${words}</p>
@@ -75,7 +75,7 @@ async function gotShot(n: 1 | 2, shot: Shot) {
   const app = document.getElementById("app")!;
   app.querySelector("main")!.innerHTML = `<div class="reading"><div class="spinner"></div><p class="lead">Reading your cube…</p></div>`;
   try {
-    const res = await readInWorker(shots[1].img, shots[2]!.img, !(shots[1].live && shot.live));
+    const res = await readInWorker(shots[1].img, shots[2]!.img, true);
     store.setRead({
       at: Date.now(),
       photos: [shots[1].jpeg, shot.jpeg],
@@ -132,7 +132,7 @@ export function checkScreen(header: Header): string {
       <button type="button" class="chip" data-edit aria-pressed="${editing}">${editing ? "Done fixing" : "Fix it"}</button>
       <a class="chip" href="#/3x3/look/1">Take the photos again</a>
     </div>
-    <p class="small-links"><button type="button" class="linkish" data-share>Share what the app saw</button> · <a href="#/3x3/pick">Pick it myself</a></p>
+    <p class="small-links"><button type="button" class="linkish" data-share>Send what the app saw</button> · <a href="#/3x3/pick">Pick it myself</a></p>
   </main>`;
 }
 
@@ -209,7 +209,14 @@ export async function shareReading() {
   const saved = store.getRead();
   if (!saved) return;
   const r = currentReading();
-  const blob = new Blob([JSON.stringify({ app: "where-was-i", ...saved, colours: r?.fit.colours, problem: r?.problem, doubtful: r?.fit.doubtful }, null, 1)], { type: "application/json" });
+  const json = JSON.stringify({ app: "where-was-i", ...saved, colours: r?.fit.colours, problem: r?.problem, doubtful: r?.fit.doubtful, screen: [innerWidth, innerHeight], agent: navigator.userAgent }, null, 1);
+  // When the app comes from Dan's PC (npm run phone), send it straight there.
+  const btn = document.querySelector<HTMLElement>("[data-share]");
+  try {
+    const res = await fetch("/save-reading", { method: "POST", headers: { "Content-Type": "application/json" }, body: json });
+    if (res.ok) { if (btn) btn.textContent = "Sent to your PC ✓"; return; }
+  } catch { /* not served from the PC: share the file instead */ }
+  const blob = new Blob([json], { type: "application/json" });
   const file = new File([blob], `cube-reading-${new Date(saved.at).toISOString().slice(0, 16).replace(/[:T]/g, "-")}.json`, { type: "application/json" });
   if (navigator.canShare?.({ files: [file] })) {
     await navigator.share({ files: [file], title: "What the cube app saw" }).catch(() => undefined);

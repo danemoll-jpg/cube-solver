@@ -77,7 +77,39 @@ if (!fresh) {
 // 3. Build and serve
 if (!process.argv.includes("--no-build")) await build({ logLevel: "warn" });
 const host = local ? "127.0.0.1" : "0.0.0.0";
+// "Send to my PC" in the app posts what it saw here (only when Dan taps it).
+const inbox = new URL("../test-photos/from-phone/", import.meta.url);
+const saveReading = {
+  name: "save-reading",
+  configurePreviewServer(srv) {
+    srv.middlewares.use("/save-reading", (req, res) => {
+      if (req.method !== "POST") { res.statusCode = 405; return res.end(); }
+      const parts = [];
+      let size = 0;
+      req.on("data", (c) => { size += c.length; if (size < 20e6) parts.push(c); });
+      req.on("end", () => {
+        try {
+          const data = JSON.parse(Buffer.concat(parts).toString("utf8"));
+          const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-");
+          const out = new URL(`${stamp}/`, inbox);
+          mkdirSync(out, { recursive: true });
+          (data.photos || []).forEach((p, i) => {
+            const m = /^data:image\/\w+;base64,(.*)$/.exec(p || "");
+            if (m) writeFileSync(new URL(`photo${i + 1}.jpg`, out), Buffer.from(m[1], "base64"));
+          });
+          writeFileSync(new URL("reading.json", out), JSON.stringify(data, null, 1));
+          console.log(`Got a reading from the phone: test-photos/from-phone/${stamp}/`);
+          res.writeHead(200, { "Content-Type": "application/json" });
+          res.end('{"ok":true}');
+        } catch {
+          res.statusCode = 400; res.end();
+        }
+      });
+    });
+  },
+};
 const server = await preview({
+  plugins: [saveReading],
   preview: { host, port: HTTPS_PORT, strictPort: true, https: { key: readFileSync(file("server.key")), cert: readFileSync(file("server.crt")) } },
   logLevel: "warn",
 });

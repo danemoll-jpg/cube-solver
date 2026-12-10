@@ -112,9 +112,10 @@ export function align(photoImg: Img, photo: Photo, wide = false): Fit {
   for (const fs of wide ? [0.55, 0.65, 0.75, 0.87, 1, 1.15, 1.3] : [0.8, 0.9, 1, 1.1, 1.22]) {
     const f = base.f * fs, step = f * 0.3;
     for (const el of [22, 34, 46])
+     for (const yw of [45])
       for (let dx = -span; dx <= span + 1e-6; dx += step)
         for (let dy = -span; dy <= span + 1e-6; dy += step) {
-          const cam = { ...base, cx: base.cx + dx, cy: base.cy + dy, f, elev: (el * Math.PI) / 180 };
+          const cam = { ...base, cx: base.cx + dx, cy: base.cy + dy, f, elev: (el * Math.PI) / 180, yaw: (yw * Math.PI) / 180 };
           starts.push({ cam, score: E(cam) });
         }
   }
