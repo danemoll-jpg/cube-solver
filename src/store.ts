@@ -71,3 +71,7 @@ export const setSmartCube = (c: SmartCube | null) => set("smartcube", c);
 /** Each smart cube's code (its Bluetooth MAC address), by its Bluetooth name. Only if Dan typed it. */
 export const getCubeCode = (name: string) => get<string | null>(`cubecode.${name}`, null);
 export const setCubeCode = (name: string, code: string | null) => set(`cubecode.${name}`, code);
+
+/** How the live smart cube is shown: 3D, flat net, or hidden. */
+export const getLiveView = () => get<"3d" | "flat" | "hidden">("liveview", "3d");
+export const setLiveView = (v: "3d" | "flat" | "hidden") => set("liveview", v);

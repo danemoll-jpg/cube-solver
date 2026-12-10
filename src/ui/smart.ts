@@ -9,6 +9,7 @@ import { Follower, OnTheWay } from "../smart/follow";
 import { canBluetooth, connectGan, FakeCube, type CubeLink, type LinkEvents } from "../smart/link";
 import * as store from "../store";
 import { chunksHtml, nowText } from "./chunks";
+import { liveHtml, type LiveView } from "./live";
 import { noteFor } from "./scanflow";
 
 type Header = (title: string, back?: string, route?: string) => string;
@@ -103,6 +104,7 @@ export function connect() {
       }
       asked = 0;
       if (status === "waiting") { status = "on"; clearWait(); refresh(); }
+      refreshLive();
       // the cube is always right; but don't jump while Dan is still turning
       settleSoon(Math.max(0, SETTLE_MS - (Date.now() - lastMoveAt)));
     },
@@ -114,6 +116,7 @@ export function connect() {
       const r = follower.move(m, serial);
       logEvent({ at: lastMoveAt, type: "MOVE", move: m, serial, applied: String(r) });
       if (r === false) void link?.ask("FACELETS").catch(() => undefined);
+      else refreshLive();
       settleSoon(SETTLE_MS);
     },
     battery: (b) => { if (!live()) return; battery = Math.max(0, Math.min(100, Math.round(b))); refreshBar(); },
@@ -351,6 +354,7 @@ function refresh() {
 }
 
 function refreshBar() {
+  if (status !== "on") document.getElementById("livecube")?.remove();
   const bar = document.getElementById("smartbar");
   if (bar) bar.outerHTML = bar_();
   else if (document.getElementById("smartinfo")) rerender();
@@ -381,6 +385,19 @@ function looksOff(): boolean {
 function resetOffer(): string {
   const btn = `<button type="button" class="chip small reset" data-smart-reset>My cube is solved — reset it</button>`;
   return looksOff() ? `<p class="reset-line">Cube looks scrambled? If it's actually solved, tap this: ${btn}</p>` : `<span class="reset-line quiet">${btn}</span>`;
+}
+/** The live cube under the strip (only while connected and the cube's state is known). */
+export const live = () => (status === "on" ? liveHtml(follower.cube()) : "");
+let liveFrame = 0;
+/** Redraw the live cube on the next frame (many turns in a row = one redraw). */
+function refreshLive() {
+  if (liveFrame) return;
+  liveFrame = requestAnimationFrame(() => {
+    liveFrame = 0;
+    const box = document.getElementById("livecube");
+    if (box) box.outerHTML = live();
+    else if (status === "on" && document.getElementById("smartbar")) document.getElementById("smartbar")!.insertAdjacentHTML("afterend", live());
+  });
 }
 export const bar = () => (status === "off" ? "" : bar_());
 
@@ -434,7 +451,7 @@ export function screen(header: Header): string {
         <button type="button" class="btn big" data-smart-connect>🔗 Connect again</button>`;
       break;
     case "on": {
-      body = `<div id="smartinfo" class="found big"><p>🔗 Connected: <b>${cubeName()}</b>${batteryText()}</p>
+      body = `${live()}<div id="smartinfo" class="found big"><p>🔗 Connected: <b>${cubeName()}</b>${batteryText()}</p>
           <p class="hint-line">${name && model && model !== name ? `Bluetooth name: ${esc(name)}` : ""}</p></div>
         <div class="actions">
           <a class="btn big" href="#${lastRoute ?? "/3x3/smart"}">Show my next step</a>
@@ -475,5 +492,7 @@ export function onClick(t: HTMLElement): boolean {
   if (t.closest("[data-smart-cancel]")) { submitCode(null); return true; }
   if (t.closest("[data-smart-reset]")) { void resetSolved(); return true; }
   if (t.closest("[data-smart-send]")) { void sendCube(); return true; }
+  const lv = t.closest<HTMLElement>("[data-live]");
+  if (lv) { store.setLiveView(lv.dataset.live as LiveView); const box = document.getElementById("livecube"); if (box) box.outerHTML = live(); return true; }
   return false;
 }

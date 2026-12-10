@@ -18,7 +18,7 @@ const listRoute = (p: Puzzle) => (p.id === "3x3" ? "/3x3/pick" : `/${p.id}`);
 
 registerSW({ immediate: true });
 /** Shown on the home screen; bump it with every build Dan should check. */
-const VERSION = "2.8";
+const VERSION = "2.9";
 
 const app = document.getElementById("app")!;
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
@@ -216,7 +216,7 @@ function render() {
     html = c ? card(p, st, c) : stageScreen(p, st);
   } else html = stageScreen(p, st);
   // while a smart cube is connected, a strip on every 3x3 screen says so (and has Pause)
-  if (p?.id === "3x3" && sid !== "smart" && !scan) html = html.replace(/<main[^>]*>/, (m) => m + smart.bar());
+  if (p?.id === "3x3" && sid !== "smart" && !scan) html = html.replace(/<main[^>]*>/, (m) => m + smart.bar() + smart.live());
   app.innerHTML = html;
   if (p?.id === "3x3" && sid === "smart") smart.afterRender();
   smart.showChunks();

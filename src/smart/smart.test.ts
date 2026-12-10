@@ -293,3 +293,15 @@ describe("Dan's real GAN i4 (2026-12-10): one R turn in the middle of OLL 35", (
     expect(w.where(applyAlg(fromCube(before), "F"))).toBeNull();
   });
 });
+
+describe("live cube picture", () => {
+  it("the flat net shows all 54 stickers in the right colours", async () => {
+    const { netSvg } = await import("../ui/live");
+    const svg = netSvg(solved());
+    expect(svg.match(/<rect/g)!.length).toBe(54);
+    expect(svg.match(/#ffd500/g)!.length).toBe(9); // yellow
+    const after = netSvg(fromCube("UDUDUDUDURLRLRLRLRFBFBFBFBFDUDUDUDUDLRLRLRLRLBFBFBFBFB")); // Dan's checkerboard
+    expect(after.match(/#ffd500/g)!.length).toBe(9);
+    expect(after).not.toBe(svg);
+  });
+});

@@ -173,6 +173,8 @@ Home screen says **"Version 2.3 — smart cube"**.
    **TODO-ARCHIVE.md**. CLAUDE.md updated, version text "2.3", phone server
    restarted with the new build.
 
+Version 2.9 (2026-12-10, Dan: "I just think I should be able to see the cube as is"; pattern detection declined): while the smart cube is connected, "Your cube now" under the strip on every 3x3 page shows the real cube live — 3D (front + back from below, all six sides) or a flat net, or hidden; redrawn on each turn (own SVGs, no 3D player). Dan's 21:21 report was a checkerboard pattern, followed exactly.
+
 Version 2.8 (2026-12-10, Dan: "can we show the name of the move… the actual name of the set of moves (ie sexy move)"): trigger names in `src/data/triggers.ts` (Sexy move, Sledgehammer, Sune… — unsure names marked there); every card shows its moves as named chunks and the case nickname big (number small); with the smart cube the strip says "Now: Sexy move (2 of 2) · next: U'" and the chunk is highlighted. 103 of 144 algs have a named chunk. Not done: a separate big "next move" box with plain-word directions (superseded by Dan's correction).
 
 Version 2.7 (2026-12-10, from Dan's two "Send what the cube says" files, GANi4_B05F, Gen4): the cube and the app were both right — his R (the cube's L) is the first turn of OLL 35 and really lifts a white-cross edge, so the step finder said "White cross" mid-alg. Now, while the cube is partway through the card's moves (after any top turns to line up), the app stays on the card and the strip says "Doing the moves (k of n)"; regression test built from the real strings. Also: the GAN i4 sends its full string about once a second, and every turn is confirmed by it.
