@@ -176,6 +176,7 @@ const firstTwo = doAlg.split(" ").slice(0, 2);
 await play(p6, firstTwo[0]);
 await p6.waitForTimeout(2000);
 results.midAlgPauseStays = (await hash(p6)) === expectOll && (await bar(p6)).includes("Doing the moves (1 of");
+results.midAlgShowsChunkAndNext = (await bar(p6)).includes("next: ") && (await p6.locator("#chunks .chunk.now").count()) === 1 && (await p6.locator(".case-name").count()) === 1;
 await p6.screenshot({ path: `${out}/12-mid-alg.png` });
 await play(p6, firstTwo[1]);
 await p6.waitForTimeout(2000);

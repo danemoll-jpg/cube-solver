@@ -130,3 +130,12 @@ main.smart .btn.big { margin: 10px 0; }
 .smartbar .reset-line.quiet .chip { background: var(--card); border-color: var(--line); color: var(--ink); display: inline-block; }
 .smartbar .strip-links { flex-basis: 100%; font-size: 13px; color: var(--muted); }
 .smartbar .strip-links a, .smartbar .strip-links .linkish { color: var(--accent); text-decoration: underline; }
+/* case names and named chunks of moves (Dan, 2026-12-10) */
+.case-name { font-size: 22px; font-weight: 700; margin: 0 0 4px; }
+.chunks { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 14px; }
+.chunk { display: flex; flex-direction: column; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 8px 12px; font-size: 17px; }
+.chunk b.plain { font-weight: 500; color: var(--muted); }
+.chunk small { font-family: ui-monospace, monospace; color: var(--muted); font-size: 13px; margin-top: 2px; }
+.chunk.done { opacity: .45; }
+.chunk.now { border-color: var(--accent); background: var(--accent-soft); box-shadow: 0 0 0 2px var(--accent); }
+.alg .chunk-line { display: block; font-family: system-ui, sans-serif; font-size: 13px; color: var(--muted); margin-top: 2px; }

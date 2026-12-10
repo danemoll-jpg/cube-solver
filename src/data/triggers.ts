@@ -1,0 +1,79 @@
+// Names for well-known chunks of moves ("triggers"), so a card can say
+// "Sledgehammer · Sexy move ×2" instead of a long row of letters. Dan asked
+// for these names (2026-12-10). Edit freely: an alg is split into the
+// longest names that fit, and anything left over is shown as plain moves.
+// Moves must be written exactly as in the data files (same spacing, R' not R3).
+
+export interface Trigger { name: string; moves: string }
+
+export const TRIGGERS: Trigger[] = [
+  // the standard names (widely used in speedcubing tutorials)
+  { name: "Sexy move", moves: "R U R' U'" },
+  { name: "Reverse sexy", moves: "U R U' R'" },
+  { name: "Sledgehammer", moves: "R' F R F'" },
+  { name: "Hedgeslammer", moves: "F R' F' R" },
+  { name: "Sune", moves: "R U R' U R U2 R'" },
+  { name: "Anti-Sune", moves: "R U2 R' U' R U' R'" },
+  { name: "Niklas", moves: "R U' L' U R' U' L" },
+  // left-hand versions (the same names with "left" in front are common)
+  { name: "Left sexy move", moves: "L' U' L U" },
+  { name: "Left sledgehammer", moves: "L F' L' F" },
+  { name: "Left Sune", moves: "L' U' L U' L' U2 L" },
+  { name: "Left Anti-Sune", moves: "L' U2 L U L' U L" },
+  // NOT SURE these are standard names (used by some tutorials, not all):
+  { name: "Fat sexy move", moves: "r U R' U'" }, // also called "wide sexy"
+  { name: "Fat sledgehammer", moves: "r' F R F'" }, // name unsure
+  { name: "Anti-sexy", moves: "R' U' R U" }, // name unsure ("inverse sexy")
+  // our own plain names for the little "pair" chunks in F2L (not standard names)
+  { name: "Right pair in", moves: "R U R'" },
+  { name: "Right pair out", moves: "R U' R'" },
+  { name: "Left pair in", moves: "L' U' L" },
+  { name: "Left pair out", moves: "L' U L" },
+];
+
+export interface Chunk {
+  /** null = no name: setup / turn the top / anything else. */
+  name: string | null;
+  /** The moves of one go (e.g. "R U R' U'"). */
+  moves: string[];
+  /** How many times in a row (Sexy move ×2). */
+  times: number;
+}
+
+const tokens = (alg: string) => alg.replace(/[()[\]]/g, " ").trim().split(/\s+/).filter(Boolean);
+const LIST = TRIGGERS.map((t) => ({ name: t.name, moves: tokens(t.moves) })).sort((a, b) => b.moves.length - a.moves.length);
+
+/** Split an alg into named chunks (longest name first); repeats are merged (×2). */
+export function splitAlg(alg: string): Chunk[] {
+  const t = tokens(alg);
+  const out: Chunk[] = [];
+  let i = 0;
+  while (i < t.length) {
+    const hit = LIST.find((tr) => tr.moves.every((m, k) => t[i + k] === m));
+    const last = out[out.length - 1];
+    if (hit) {
+      if (last && last.name === hit.name) last.times++;
+      else out.push({ name: hit.name, moves: hit.moves, times: 1 });
+      i += hit.moves.length;
+    } else {
+      if (last && last.name === null) last.moves = [...last.moves, t[i]];
+      else out.push({ name: null, moves: [t[i]], times: 1 });
+      i++;
+    }
+  }
+  return out;
+}
+
+/** All the moves of the chunks, in order (= the alg's moves). */
+export const chunkMoves = (c: Chunk[]) => c.flatMap((x) => Array.from({ length: x.times }, () => x.moves).flat());
+
+/** Which chunk move number `i` (0-based) is in, and which go of a repeat. */
+export function chunkAt(chunks: Chunk[], i: number): { chunk: Chunk; go: number; inGo: number } | null {
+  let k = 0;
+  for (const c of chunks) {
+    const len = c.moves.length * c.times;
+    if (i < k + len) { const off = i - k; return { chunk: c, go: Math.floor(off / c.moves.length) + 1, inGo: (off % c.moves.length) + 1 }; }
+    k += len;
+  }
+  return null;
+}

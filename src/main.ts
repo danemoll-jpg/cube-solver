@@ -10,6 +10,7 @@ import { mountPlayer } from "./ui/player";
 import { stopCamera } from "./ui/camera";
 import * as flow from "./ui/scanflow";
 import * as smart from "./ui/smart";
+import { chunkLine, chunksHtml } from "./ui/chunks";
 const foundNote = flow.foundNote;
 
 /** The picture list for a puzzle (the 3x3's first screen is "show me your cube"). */
@@ -17,7 +18,7 @@ const listRoute = (p: Puzzle) => (p.id === "3x3" ? "/3x3/pick" : `/${p.id}`);
 
 registerSW({ immediate: true });
 /** Shown on the home screen; bump it with every build Dan should check. */
-const VERSION = "2.7";
+const VERSION = "2.8";
 
 const app = document.getElementById("app")!;
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
@@ -166,10 +167,13 @@ function card(p: Puzzle, st: Stage, c: AlgCase | null) {
     const mine = store.getMine(key).filter((a) => c.algs.includes(a));
     const shown = mine.length ? mine : c.algs;
     const algs = c.algs
-      .map((a, i) => `<li><button type="button" class="alg ${a === shown[0] ? "on" : ""}" data-alg="${esc(a)}">${esc(a)}</button>
+      .map((a, i) => `<li><button type="button" class="alg ${a === shown[0] ? "on" : ""}" data-alg="${esc(a)}">${esc(a)}<small class="chunk-line">${esc(chunkLine(a))}</small></button>
         <label class="tick"><input type="checkbox" data-mine="${esc(key)}" data-i="${i}" ${mine.includes(a) ? "checked" : ""}> I use this</label></li>`)
       .join("");
-    body = `<div class="case-head">${casePic(p, st, c, 132)}<div><p class="hint">${esc(c.hint ?? "")}</p><small class="label">${esc(c.label)}</small></div></div>
+    // Dan asked for the names (2026-12-10): the case's nickname big, and the moves as named chunks
+    const [num, nick] = c.label.includes(" · ") ? c.label.split(" · ") : /perm/.test(c.label) ? ["", c.label] : [c.label, ""];
+    body = `<div class="case-head">${casePic(p, st, c, 132)}<div>${nick ? `<p class="case-name">${esc(nick)}</p>` : ""}<p class="hint">${esc(c.hint ?? "")}</p>${num ? `<small class="label">${esc(num)}</small>` : ""}</div></div>
+      <div class="chunks" id="chunks" data-alg="${esc(shown[0])}">${chunksHtml(shown[0])}</div>
       <div id="player" class="player" data-alg="${esc(shown[0])}"><p class="loading">Loading animation…</p></div>
       <details class="algs" ${c.algs.length > 1 ? "open" : ""}><summary>Moves${c.algs.length > 1 ? ` (${c.algs.length} versions)` : ""}</summary><ul>${algs}</ul></details>`;
   } else {
@@ -215,6 +219,7 @@ function render() {
   if (p?.id === "3x3" && sid !== "smart" && !scan) html = html.replace(/<main[^>]*>/, (m) => m + smart.bar());
   app.innerHTML = html;
   if (p?.id === "3x3" && sid === "smart") smart.afterRender();
+  smart.showChunks();
   if (!keepScroll) window.scrollTo(0, 0);
   keepScroll = false;
   if (scan) flow.startScanScreen();
@@ -262,6 +267,8 @@ app.addEventListener("click", (e) => {
     document.querySelectorAll(".alg.on").forEach((b) => b.classList.remove("on"));
     algBtn.classList.add("on");
     playerHandle?.setAlg(algBtn.dataset.alg!);
+    const ch = document.getElementById("chunks");
+    if (ch) { ch.dataset.alg = algBtn.dataset.alg!; ch.innerHTML = chunksHtml(algBtn.dataset.alg!); }
   }
 });
 

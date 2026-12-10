@@ -71,15 +71,17 @@ export class Follower {
 /** Same cube, however it's held. */
 const keyOf = (s: State) => stateToKociemba(reHold(s));
 
+export interface Waypoint { done: number; total: number; alg: string }
+
 /** Every cube on the way through the algs from `start` (not the start or the end), with how far along. */
-export function waypoints(start: State, algs: string[]): Map<string, { done: number; total: number }> {
-  const out = new Map<string, { done: number; total: number }>();
+export function waypoints(start: State, algs: string[]): Map<string, Waypoint> {
+  const out = new Map<string, Waypoint>();
   const startKey = keyOf(start);
   for (const pre of ["", "U", "U2", "U'"]) {
     const s0 = pre ? applyAlg(start, pre) : start;
     if (pre) {
-      out.set(keyOf(s0), { done: 0, total: 0 }); // just lined the top up
-      if (pre === "U2") out.set(keyOf(applyAlg(start, "U'")), { done: 0, total: 0 });
+      out.set(keyOf(s0), { done: 0, total: 0, alg: "" }); // just lined the top up
+      if (pre === "U2") out.set(keyOf(applyAlg(start, "U'")), { done: 0, total: 0, alg: "" });
     }
     for (const alg of algs) {
       const moves = parseAlg(alg);
@@ -87,10 +89,10 @@ export function waypoints(start: State, algs: string[]): Map<string, { done: num
       moves.forEach((m, i) => {
         // a half turn is two quarter turns, either way round
         if (m.amount === 2 && "RLUDFB".includes(m.face)) {
-          for (const q of [m.face, m.face + "'"]) { const k = keyOf(applyAlg(s, q)); if (!out.has(k)) out.set(k, { done: i, total: moves.length }); }
+          for (const q of [m.face, m.face + "'"]) { const k = keyOf(applyAlg(s, q)); if (!out.has(k)) out.set(k, { done: i, total: moves.length, alg }); }
         }
         s = applyMove(s, m);
-        if (i < moves.length - 1) { const k = keyOf(s); if (!out.has(k)) out.set(k, { done: i + 1, total: moves.length }); }
+        if (i < moves.length - 1) { const k = keyOf(s); if (!out.has(k)) out.set(k, { done: i + 1, total: moves.length, alg }); }
       });
     }
   }
@@ -100,7 +102,7 @@ export function waypoints(start: State, algs: string[]): Map<string, { done: num
 
 /** A card being followed: where it started and its moves. */
 export class OnTheWay {
-  private points: Map<string, { done: number; total: number }> | null = null;
+  private points: Map<string, Waypoint> | null = null;
   route: string | null = null;
   /** Remember the card now on screen (its cube when it was shown, and its algs). */
   set(route: string, start: State, algs: string[]) {
@@ -109,7 +111,7 @@ export class OnTheWay {
   }
   clear() { this.route = null; this.points = null; }
   /** How far along, if this cube is partway through the card's moves. */
-  where(now: State): { done: number; total: number } | null {
+  where(now: State): Waypoint | null {
     return this.points?.get(keyOf(now)) ?? null;
   }
 }

@@ -270,7 +270,7 @@ describe("Dan's real GAN i4 (2026-12-10): one R turn in the middle of OLL 35", (
   it("partway through the card's moves, the app stays on the card", () => {
     const w = new OnTheWay();
     w.set("/3x3/oll/c/oll-35", fromCube(before), algs);
-    expect(w.where(fromCube(after))).toEqual({ done: 1, total: 9 });
+    expect(w.where(fromCube(after))).toEqual({ done: 1, total: 9, alg: algs[0] });
     // every turn of the alg, as the cube reports quarter turns (white top), stays on the card until the end
     let raw = kociembaToState(before);
     const quarters = parseAlg(algs[0]).flatMap((m) => {

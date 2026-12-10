@@ -56,7 +56,10 @@
   from the PC; test with the fake cube (`FakeCube`, URL `?fakecube=<54
   letters>` or `?fakecube=silent`).
 - Screen text: plain words only. Stage/case names (OLL, F2L, Sune, T-perm…)
-  appear only as small grey labels. Each stage has a plain `title`.
+  appear only as small grey labels. **Relaxed by Dan 2026-12-10:** case
+  nicknames (e.g. "Fish", "Aa-perm") are shown big on cards and moves are
+  shown as named chunks ("Sledgehammer · Sexy move ×2", `src/data/triggers.ts`);
+  stage names (OLL, F2L…) and case numbers stay small. Each stage has a plain `title`.
 - Mark anything unverified on a real phone as "built, not confirmed on device".
 - Everything saved stays on the device (localStorage: pin, last face
   scan incl. a small picture of each side, "I use this" ticks, 2-look switch,

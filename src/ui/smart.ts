@@ -8,6 +8,7 @@ import { cube3 } from "../data/cube3";
 import { Follower, OnTheWay } from "../smart/follow";
 import { canBluetooth, connectGan, FakeCube, type CubeLink, type LinkEvents } from "../smart/link";
 import * as store from "../store";
+import { chunksHtml, nowText } from "./chunks";
 import { noteFor } from "./scanflow";
 
 type Header = (title: string, back?: string, route?: string) => string;
@@ -52,7 +53,7 @@ const logEvent = (e: Said["events"][number]) => { said.events.push(e); if (said.
 /** The card on screen and the cubes on the way through its moves. */
 const onWay = new OnTheWay();
 /** Partway through the card's moves: how far. */
-let progress: { done: number; total: number } | null = null;
+let progress: { done: number; total: number; alg: string } | null = null;
 /** The algs of a card route like /3x3/oll/c/oll-35 (none for other screens). */
 function algsFor(route: string): string[] {
   const m = /^\/3x3\/([^/]+)\/c\/([^/]+)$/.exec(route);
@@ -274,7 +275,7 @@ function settle() {
   if (lastRoute && r.route !== lastRoute && onWay.route === lastRoute) {
     const w = onWay.where(r.cube);
     logEvent({ at: Date.now(), type: w ? `ON-THE-WAY ${w.done}/${w.total}` : `STEP ${r.route}` });
-    if (w) { progress = w; return refreshBar(); }
+    if (w) { progress = w; showChunks(); return refreshBar(); }
   }
   progress = null;
   store.setFound({ route: r.route, ...noteFor(r.found, r.cube, "cube"), at: Date.now() });
@@ -288,7 +289,16 @@ function settle() {
   if (here === "/3x3/found") return rerender();
   const note = document.querySelector("main .found:not(.big)");
   if (note) note.outerHTML = `<div class="found">${store.getFound()?.extra ?? ""}<p>${store.getFound()?.text ?? ""}</p></div>`;
+  showChunks();
   refreshBar();
+}
+
+/** On the card: highlight the named chunk the next move is in ("Sexy move"), done ones greyed. */
+export function showChunks() {
+  const box = document.getElementById("chunks");
+  if (!box || status !== "on" || location.hash.replace(/^#/, "") !== lastRoute) return;
+  const alg = progress?.total ? progress.alg : box.dataset.alg!;
+  box.innerHTML = chunksHtml(alg, progress?.total ? progress.done : 0);
 }
 
 export function togglePause() {
@@ -354,7 +364,7 @@ function bar_(): string {
   if (status === "off") return `<span id="smartbar" hidden></span>`;
   let inner: string;
   if (status === "on")
-    inner = `🔗 <b>${cubeName()}</b>${batteryText()} · ${paused ? (pending ? "Paused — your cube has moved on" : "Paused") : progress ? (progress.total ? `Doing the moves (${progress.done} of ${progress.total})` : "Top lined up — now do the moves") : "Following your turns"}
+    inner = `🔗 <b>${cubeName()}</b>${batteryText()} · ${paused ? (pending ? "Paused — your cube has moved on" : "Paused") : progress ? (progress.total ? `Doing the moves (${progress.done} of ${progress.total}) · ${esc(nowText(progress.alg, progress.done))}` : "Top lined up — now do the moves") : "Following your turns"}
       <button type="button" class="chip small" data-smart-pause aria-pressed="${paused}">${paused ? "Follow again" : "Pause following"}</button>
       ${resetOffer()}
       <span class="strip-links"><button type="button" class="linkish" data-smart-send>Send what the cube says</button> · <a href="#/3x3/smart">More</a></span>`;
