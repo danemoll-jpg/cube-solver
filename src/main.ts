@@ -10,15 +10,16 @@ import { mountPlayer } from "./ui/player";
 import { stopCamera } from "./ui/camera";
 import * as flow from "./ui/scanflow";
 import * as smart from "./ui/smart";
+import * as flow2 from "./ui/scanflow2";
 import { chunkLine, chunksHtml } from "./ui/chunks";
 const foundNote = flow.foundNote;
 
 /** The picture list for a puzzle (the 3x3's first screen is "show me your cube"). */
-const listRoute = (p: Puzzle) => (p.id === "3x3" ? "/3x3/pick" : `/${p.id}`);
+const listRoute = (p: Puzzle) => `/${p.id}/pick`;
 
 registerSW({ immediate: true });
 /** Shown on the home screen; bump it with every build Dan should check. */
-const VERSION = "3.0";
+const VERSION = "3.1";
 
 const app = document.getElementById("app")!;
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
@@ -100,7 +101,7 @@ function home() {
   ).join("");
   const later = LATER.map((l) => `<div class="tile off" aria-disabled="true">${laterIcon(l.icon)}<span>${esc(l.name)}</span><small>later</small></div>`).join("");
   return `${header("Where was I?")}
-    <main><p class="lead">Which puzzle are you solving?</p><div class="tiles">${puzzles}${later}</div><p class="version">Version ${VERSION} — smart cube</p></main>`;
+    <main><p class="lead">Which puzzle are you solving?</p><div class="tiles">${puzzles}${later}</div><p class="version">Version ${VERSION} — 2x2 scan</p></main>`;
 }
 
 function laterIcon(kind: string) {
@@ -125,7 +126,7 @@ function whereAmI(p: Puzzle) {
   const stages = stagesFor(p)
     .map((st) => `<a class="row" href="#/${p.id}/${st.id}">${stagePic(p, st)}<span>${esc(st.looksLike)}<small>${esc(st.label)}</small></span></a>`)
     .join("");
-  return `${header(p.name, p.id === "3x3" ? "/3x3" : "/", route)}<main>${pinnedBanner(route)}
+  return `${header(p.name, `/${p.id}`, route)}<main>${pinnedBanner(route)}
     <p class="lead">Which picture looks most like your cube?</p><div class="rows">${stages}</div>${toggle}</main>`;
 }
 
@@ -152,7 +153,8 @@ function caseGrid(p: Puzzle, st: Stage, cases: AlgCase[], route: string, back: s
   const tiles = cases
     .map((c) => `<a class="case" href="#/${p.id}/${st.id}/c/${c.id}">${casePic(p, st, c, 104)}<small>${esc(c.label)}</small></a>`)
     .join("");
-  return `${header(st.title, back, route)}<main>${pinnedBanner(route)}<p class="lead">${esc(turn)}</p><div class="cases">${tiles}</div></main>`;
+  const tips = st.tips && cases === st.cases ? `<details class="tips-box"><summary>Tips</summary><ul class="tips">${st.tips.map((t) => `<li>${esc(t)}</li>`).join("")}</ul></details>` : "";
+  return `${header(st.title, back, route)}<main>${pinnedBanner(route)}<p class="lead">${esc(turn)}</p><div class="cases">${tiles}</div>${tips}</main>`;
 }
 
 function card(p: Puzzle, st: Stage, c: AlgCase | null) {
@@ -196,7 +198,10 @@ function render() {
   const p = pid ? findPuzzle(pid) : undefined;
   const st = p && sid ? p.stages.find((s) => s.id === sid) : undefined;
   const scan = p?.id === "3x3" && sid === "scan";
-  if (!scan) { flow.stopLoop(); stopCamera(); }
+  const scan2 = p?.id === "2x2" && sid === "scan";
+  if (!scan) flow.stopLoop();
+  if (!scan2) flow2.stopLoop2();
+  if (!scan && !scan2) stopCamera();
   let html: string;
   if (!p) html = home();
   else if (p.id === "3x3" && !sid) html = flow.readStart(header, isoSvg(solved(), 3, "full", "top", 120), smart.startButton());
@@ -204,6 +209,13 @@ function render() {
     html = flow.scanScreen(header, kind);
     if (kind === "new") history.replaceState(null, "", "#/3x3/scan"); // a reload continues, not restarts
   }
+  else if (p.id === "2x2" && !sid) html = flow2.readStart2(header, isoSvg(solved(), 2, "full", "top", 120));
+  else if (scan2) {
+    html = flow2.scanScreen2(header, kind);
+    if (kind === "new") history.replaceState(null, "", "#/2x2/scan");
+  }
+  else if (p.id === "2x2" && sid === "check") html = flow2.checkScreen2(header);
+  else if (p.id === "2x2" && sid === "found") html = flow2.foundScreen2(header);
   else if (p.id === "3x3" && sid === "smart") html = smart.screen(header);
   else if (p.id === "3x3" && sid === "check") html = flow.checkScreen(header);
   else if (p.id === "3x3" && sid === "found") html = flow.foundScreen(header);
@@ -223,6 +235,7 @@ function render() {
   if (!keepScroll) window.scrollTo(0, 0);
   keepScroll = false;
   if (scan) flow.startScanScreen();
+  if (scan2) void flow2.startScanScreen2();
   const holder = document.getElementById("player");
   if (holder && p) {
     mountPlayer(holder, p.twisty, holder.dataset.alg!).then((h) => (playerHandle = h)).catch((e) => {
@@ -252,6 +265,12 @@ app.addEventListener("click", (e) => {
     return;
   }
   if (t.closest("[data-capture]")) { flow.captureNow(); return; }
+  if (t.closest("[data-capture2]")) { flow2.captureNow2(); return; }
+  const sticker2 = t.closest<SVGElement>("[data-sticker2]");
+  if (sticker2 && document.querySelector("main.check")) { flow2.onSticker2(+sticker2.dataset.sticker2!); keepScroll = true; render(); return; }
+  if (t.closest("[data-edit2]")) { flow2.toggleEdit2(); keepScroll = true; render(); return; }
+  if (t.closest("[data-yes2]")) { location.hash = "#" + flow2.onYes2(); return; }
+  if (t.closest("[data-share2]")) { void flow2.shareReading2(VERSION); return; }
   const sticker = t.closest<SVGElement>("[data-sticker].tap");
   if (sticker && document.querySelector("main.check")) {
     flow.onSticker(+sticker.dataset.sticker!);
@@ -283,6 +302,7 @@ app.addEventListener("change", async (e) => {
     store.setMine(key, boxes.filter((b) => b.checked).map((b) => c.algs[+b.dataset.i!]));
   }
   if (t.dataset.scanfile !== undefined && t.files?.[0]) await flow.onScanFile(t.files[0]);
+  if (t.dataset.scanfile2 !== undefined && t.files?.[0]) await flow2.onScanFile2(t.files[0]);
 });
 
 smart.init(() => { keepScroll = true; render(); }, VERSION);

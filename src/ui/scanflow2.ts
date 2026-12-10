@@ -1,0 +1,323 @@
+// "Show me your cube" for the 2x2 (Round 5). Same idea as the 3x3 face
+// scan — a square with dots over the live picture, auto-capture when the
+// dots hold steady — but four dots, and the sides are known by the order
+// they're shown (a 2x2 has no middles): top, front, then turn the whole
+// cube a quarter to the left for the right, back and left sides. Then "Is
+// this your cube?" (tap to fix, red rings, never a different cube) and
+// straight on to the step.
+import { COLOURS, isoSvg, llSvg } from "../cube/draw";
+import { applyAlg, type Face, type State } from "../cube/sim";
+import type { RGB } from "../read/colour";
+import { FACELETS2, readFaces2, SLOTS2, type Reading2, type Scans2, type Slot2 } from "../read/faces2";
+import { cellCentres, findGrid, isUneven, nominalGrid, SCAN_SIZE, type Grid, type GridRead } from "../read/grid";
+import { judge2 } from "../read/scan2";
+import { findStep2, routeFor2, type Found2 } from "../read/stage2";
+import * as store from "../store";
+import { fileImage, grab, lastJpeg, startCamera, stopCamera } from "./camera";
+import { sendReport } from "./send";
+
+type Header = (title: string, back?: string, route?: string) => string;
+const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
+const CYCLE: Face[] = ["U", "D", "F", "B", "R", "L"];
+const STEADY_MS = 500, FRAME_MS = 110;
+
+let scans: Scans2 = {};
+let redo: Slot2 | null = null;
+let editing = false;
+
+const NAME: Record<Slot2, string> = { top: "Top", front: "Front", right: "Right side", back: "Back", left: "Left side" };
+
+/** Start screen of the 2x2. */
+export function readStart2(header: Header, solvedPic: string): string {
+  const last = store.getRead2();
+  const again = last ? `<a class="row small" href="#/2x2/check"><span>See what the app read last time<small>${esc(new Date(last.at).toLocaleString([], { weekday: "short", hour: "2-digit", minute: "2-digit" }))}</small></span></a>` : "";
+  return `${header("2x2 cube", "/")}<main>
+    <div class="hero">${solvedPic}
+      <p class="lead">Show me each side of your 2x2, one at a time, and I'll show you the next step.</p>
+      <a class="btn big" href="#/2x2/scan/new">📷 Show me your cube</a>
+    </div>
+    <a class="row" href="#/2x2/pick"><span>Pick it myself from pictures<small>if the camera doesn't work</small></span></a>
+    ${again}</main>`;
+}
+
+function nextSlot(): Slot2 | null {
+  if (redo) return redo;
+  return SLOTS2.find((s) => !scans[s]) ?? null;
+}
+
+function ask(slot: Slot2): string {
+  if (redo) return `Show me the <b>${NAME[slot].toLowerCase()}</b> again, held the same way as before.`;
+  switch (slot) {
+    case "top":
+      return `Hold the cube with the <b>white layer on the bottom</b> (if you've started it). Tip it so the <b>top</b> faces the camera, the side that faced you at the <b>bottom</b> of the square.`;
+    case "front":
+      return `Now hold it upright again, top on top, and show me the <b>side that faced you</b>.`;
+    default:
+      return `Turn the <b>whole cube a quarter turn to the left</b> (the side on your right comes to the front). Top still on top.`;
+  }
+}
+
+function progress(): string {
+  return `<div class="progress" aria-label="Sides done">${SLOTS2.map((s) => {
+    const sc = scans[s];
+    return `<span class="pip ${sc ? "on" : ""}" style="background:${sc ? `rgb(${sc.samples[0].join(",")})` : "transparent"}"></span>`;
+  }).join("")}</div>`;
+}
+
+export function scanScreen2(header: Header, arg?: string): string {
+  if (arg === "new") { scans = {}; redo = null; }
+  else if (arg && (SLOTS2 as string[]).includes(arg)) {
+    const saved = store.getRead2();
+    if (saved) { scans = fromSaved(saved); redo = arg as Slot2; }
+  }
+  const slot = nextSlot() ?? "top";
+  const g = nominalGrid(SCAN_SIZE, 2), h = g.size / 2;
+  const n = Object.keys(scans).length;
+  const title = redo ? "Scan that side again" : `Side ${Math.min(5, n + 1)} of 5`;
+  return `${header(title, redo ? "/2x2/check" : "/2x2")}<main class="camera scan">
+    <div class="ask"><p class="lead" id="ask">${ask(slot)}</p></div>
+    <div class="viewfinder"><video id="video" autoplay playsinline muted></video>
+      <svg class="guide" viewBox="0 0 ${SCAN_SIZE} ${SCAN_SIZE}" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+        <rect x="${g.cx - h}" y="${g.cy - h}" width="${g.size}" height="${g.size}" rx="10" fill="none" stroke="#fff" stroke-opacity=".85" stroke-width="1.6" stroke-dasharray="6 4"/>
+        <g id="dotg"></g>
+      </svg>
+      <div class="flash" id="flash"></div>
+    </div>
+    <p class="say" id="say">Starting the camera…</p>
+    ${redo ? "" : progress()}
+    <div id="shoot" class="shoot"></div>
+  </main>`;
+}
+
+let timer: number | null = null;
+let hist: { t: number; rgb: RGB[]; grid: Grid }[] = [];
+let last: GridRead | null = null;
+/** The side just taken (so the same side isn't taken twice before Dan turns the cube). */
+let justTaken: RGB[] | undefined;
+
+export async function startScanScreen2() {
+  const video = document.getElementById("video") as HTMLVideoElement | null;
+  const shoot = document.getElementById("shoot");
+  if (!video || !shoot) return;
+  stopLoop2();
+  justTaken = undefined;
+  const live = await startCamera(video);
+  if (!document.body.contains(video)) return stopCamera();
+  if (!live) {
+    video.closest(".viewfinder")?.classList.add("still");
+    setSay("I can't use the live camera here. Take a photo of the side instead.");
+    shoot.innerHTML = `<label class="btn big">📷 Take a photo of this side<input type="file" accept="image/*" capture="environment" data-scanfile2 hidden></label>`;
+    return;
+  }
+  shoot.innerHTML = `<button type="button" class="chip" data-capture2>Take it now</button>`;
+  hist = [];
+  timer = window.setInterval(() => tick(video), FRAME_MS);
+}
+
+export function stopLoop2() {
+  if (timer !== null) clearInterval(timer);
+  timer = null;
+}
+
+function setSay(html: string) {
+  const el = document.getElementById("say");
+  if (el) el.innerHTML = html;
+}
+
+function drawDots(r: GridRead, ok: boolean) {
+  const g = document.getElementById("dotg");
+  if (!g) return;
+  const rad = (r.grid.size / 2) * 0.18;
+  g.innerHTML = cellCentres(r.grid).map(([x, y], k) => {
+    const c = r.cells[k];
+    const bad = c.kind === "bad" || isUneven(c);
+    return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${rad.toFixed(1)}" fill="rgb(${c.rgb.join(",")})" stroke="${ok ? "#22c55e" : bad ? "#e11d48" : "#fff"}" stroke-width="${ok ? 3 : 2}"/>`;
+  }).join("");
+}
+
+function tick(video: HTMLVideoElement) {
+  if (!document.body.contains(video)) { stopLoop2(); return; }
+  const img = grab(video, video.videoWidth, video.videoHeight, SCAN_SIZE);
+  if (!img) return;
+  const r = findGrid(img, last?.grid, 2);
+  last = r;
+  const j = judge2(r, justTaken);
+  drawDots(r, j.ok);
+  (window as unknown as { __scan2: unknown }).__scan2 = { score: +r.score.toFixed(2), ok: j.ok, say: j.say };
+  setSay(j.say);
+  if (!j.ok) { hist = []; return; }
+  const now = performance.now();
+  const rgb = r.cells.map((c) => c.rgb);
+  const prev = hist[hist.length - 1];
+  const steady = prev && rgb.every((c, k) => near(c, prev.rgb[k], 60)) && Math.hypot(r.grid.cx - prev.grid.cx, r.grid.cy - prev.grid.cy) < SCAN_SIZE * 0.04;
+  if (!steady) hist = [];
+  hist.push({ t: now, rgb, grid: r.grid });
+  if (now - hist[0].t >= STEADY_MS) capture(r, false);
+}
+
+const near = (a: RGB, b: RGB, d: number) => Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) + Math.abs(a[2] - b[2]) < d;
+const med = (cs: RGB[]): RGB => { const m = (i: number) => cs.map((c) => c[i]).sort((a, b) => a - b)[cs.length >> 1]; return [m(0), m(1), m(2)]; };
+const htmlEl = (html: string) => { const t = document.createElement("template"); t.innerHTML = html.trim(); return t.content.firstElementChild!; };
+
+export function captureNow2() {
+  if (last) capture(last, true);
+}
+
+function capture(r: GridRead, manual: boolean) {
+  const slot = nextSlot();
+  if (!slot) return;
+  const frames = hist.length >= 2 && !manual ? hist.map((h) => h.rgb) : [r.cells.map((c) => c.rgb)];
+  const samples = r.cells.map((_, k) => med(frames.map((f) => f[k])));
+  scans[slot] = { samples, uneven: r.cells.map(isUneven), jpeg: lastJpeg(), grid: r.grid, manual };
+  justTaken = samples;
+  hist = [];
+  navigator.vibrate?.(70);
+  const fl = document.getElementById("flash");
+  if (fl) { fl.classList.remove("go"); void fl.offsetWidth; fl.classList.add("go"); }
+  const next = redo ? null : nextSlot();
+  if (!next) return finish();
+  const askEl = document.getElementById("ask");
+  if (askEl) askEl.innerHTML = ask(next);
+  document.querySelector(".progress")?.replaceWith(htmlEl(progress()));
+  const h1 = document.querySelector("header h1");
+  if (h1) h1.textContent = `Side ${Object.keys(scans).length + 1} of 5`;
+  setSay(`Got the ${NAME[slot].toLowerCase()} ✓`);
+}
+
+export async function onScanFile2(file: File) {
+  const bmp = await fileImage(file);
+  const img = grab(bmp, bmp.width, bmp.height, SCAN_SIZE);
+  if (!img) return;
+  last = findGrid(img, undefined, 2);
+  captureNow2();
+}
+
+function finish() {
+  stopLoop2();
+  stopCamera();
+  if (SLOTS2.some((s) => !scans[s])) return;
+  const prev = store.getRead2();
+  store.setRead2({ v: 1, at: redo && prev ? prev.at : Date.now(), scans: Object.fromEntries(SLOTS2.map((s) => [s, scans[s]!])), fixed: {} });
+  redo = null;
+  editing = false;
+  location.hash = "#/2x2/check";
+}
+
+function fromSaved(s: store.SavedRead2): Scans2 {
+  const out: Scans2 = {};
+  for (const k of SLOTS2) if (s.scans[k]) out[k] = { ...s.scans[k], samples: s.scans[k].samples as RGB[] };
+  return out;
+}
+
+function currentReading(): Reading2 | null {
+  const s = store.getRead2();
+  if (!s) return null;
+  try { return readFaces2(fromSaved(s), s.fixed as Record<number, Face>); } catch { return null; }
+}
+
+function faceSvg(r: Reading2, slot: Slot2, px = 104): string {
+  const ring = new Set(r.doubtful);
+  const fixed = store.getRead2()?.fixed ?? {};
+  const parts = FACELETS2.filter((f) => f.slot === slot).map((f) => {
+    const x = 4 + (f.k & 1) * 47, y = 4 + (f.k >> 1) * 47;
+    const rg = ring.has(f.i);
+    return `<rect data-sticker2="${f.i}" class="tap" x="${x}" y="${y}" width="45" height="45" rx="5" fill="${COLOURS[(fixed[f.i] as Face) ?? r.shown[f.i]]}" stroke="${rg ? "#e11d48" : "#1f2328"}" stroke-width="${rg ? 3.5 : 1}"/>`;
+  });
+  return `<svg viewBox="0 0 101 101" width="${px}" height="${px}" role="img" aria-label="The side as the app read it"><rect width="101" height="101" rx="8" fill="#1f2328"/>${parts.join("")}</svg>`;
+}
+
+export function checkScreen2(header: Header): string {
+  const saved = store.getRead2();
+  const r = currentReading();
+  if (!saved || !r) return `${header("Your cube", "/2x2")}<main><p class="lead">Nothing scanned yet.</p><a class="btn" href="#/2x2/scan/new">📷 Show me your cube</a></main>`;
+  const fixedN = Object.keys(saved.fixed).length;
+  let note = "";
+  if (r.problem === "unreadable")
+    note = `<p class="warn">These colours can't all be on a real cube. Check the stickers with a <b>red ring</b>: tap one to change its colour, or scan that side again. <small>(Turned the cube the other way between sides? Scan the whole cube again.)</small></p>`;
+  else if (r.problem === "check") note = `<p class="warn">I wasn't sure about the stickers with a <b>red ring</b>. Check them against your cube (tap one to change it).</p>`;
+  const rows = SLOTS2.map((slot) => {
+    const sc = saved.scans[slot];
+    const again = r.rescan.includes(slot) ? `<a class="chip small" href="#/2x2/scan/${slot}">Scan this side again</a>` : "";
+    return `<div class="side-row">${sc?.jpeg ? `<img src="${sc.jpeg}" alt="What the camera saw">` : `<span class="nopic"></span>`}${faceSvg(r, slot)}<div class="side-name"><b>${NAME[slot]}</b>${again}</div></div>`;
+  }).join("");
+  const blocked = r.problem === "unreadable";
+  return `${header("Is this your cube?", "/2x2")}<main class="check ${editing ? "editing" : ""}">
+    ${note}
+    <p class="lead">What the camera saw (left) and the colours I read (right). Do they match your cube?</p>
+    ${rows}${editing ? `<p class="hint-line">Tap a sticker that's wrong to change its colour.</p>` : ""}
+    <div class="actions">
+      <button type="button" class="btn big" data-yes2 ${blocked ? "disabled" : ""}>${blocked ? "Fix the red rings first" : "Yes, that's my cube"}</button>
+      <button type="button" class="chip" data-edit2 aria-pressed="${editing}">${editing ? "Done fixing" : "Fix a colour"}${fixedN ? ` (${fixedN} fixed)` : ""}</button>
+      <a class="chip" href="#/2x2/scan/new">Scan the whole cube again</a>
+    </div>
+    <p class="small-links"><button type="button" class="linkish" data-share2>Send what the app saw</button> · <a href="#/2x2/pick">Pick it myself</a></p>
+  </main>`;
+}
+
+export function onSticker2(i: number) {
+  editing = true;
+  const saved = store.getRead2();
+  const r = currentReading();
+  if (!saved || !r) return;
+  const now = (saved.fixed[i] as Face) ?? r.shown[i];
+  saved.fixed[i] = CYCLE[(CYCLE.indexOf(now) + 1) % CYCLE.length];
+  store.setRead2(saved);
+}
+export function toggleEdit2() { editing = !editing; }
+
+/** "Yes, that's my cube": the step, with a note on how to hold the cube. */
+export function onYes2(): string {
+  const r = currentReading();
+  if (!r) return "/2x2/scan/new";
+  if (r.problem === "unreadable") return "/2x2/check";
+  const f = findStep2(r.state);
+  const route = routeFor2(f);
+  store.setFound({ route, ...noteFor2(f, r.state), at: Date.now() });
+  return route;
+}
+
+const topWords = (t: string) => (t === "U2" ? "twice (half way round)" : t === "U" ? "once to the left" : "once to the right");
+
+export function noteFor2(f: Found2, s: State): { text: string; extra?: string } {
+  const held = applyAlg(s, f.hold);
+  switch (f.kind) {
+    case "solved":
+      return { text: "Your cube is solved! 🎉", extra: isoSvg(held, 2, "full", "top", 120) };
+    case "turn-top":
+      return { text: `Almost there: hold the white layer on the bottom and turn the top ${topWords(f.turns)}. Every side will match.`, extra: llSvg(held, 2, "full", 110) };
+    case "layer": {
+      const left = f.done === 3 ? "It's the last white corner." : `(${4 - f.done} white corners to go.)`;
+      return {
+        text: `From your scan: hold the cube with <b>white on the bottom</b>, turned so the gap for the <b>white–green–orange</b> corner is at the front, on the right${f.top ? `, and turn the top until that corner is right above the gap` : ""} (like this). ${left} <small>Then do the same for the next white corner.</small>`,
+        extra: isoSvg(applyAlg(held, f.top), 2, "full", "top", 110),
+      };
+    }
+    case "layer-stuck":
+      return { text: `A white corner is in the bottom layer but in the wrong place. Hold it at the front, on the right (white layer on the bottom), do the <b>Sexy move</b> once (R U R' U') to lift it to the top, then show me the cube again.`, extra: isoSvg(held, 2, "full", "top", 120) };
+    case "case":
+      return { text: `From your scan: hold the cube with the <b>white layer on the bottom</b>. Your top looks like this — turn it until it matches the picture:`, extra: llSvg(held, 2, "full", 96) };
+  }
+}
+
+export function foundScreen2(header: Header): string {
+  const f = store.getFound();
+  return `${header("Your cube", "/2x2")}<main>
+    <div class="found big">${f?.extra ?? ""}<p>${f?.text ?? "Show me your cube first."}</p></div>
+    <div class="actions"><a class="btn" href="#/2x2/scan/new">📷 Show me the cube again</a><a class="chip" href="#/2x2/pick">Pick it myself</a></div>
+  </main>`;
+}
+
+export async function shareReading2(version: string) {
+  const saved = store.getRead2();
+  if (!saved) return;
+  const r = currentReading();
+  const json = JSON.stringify({
+    app: "where-was-i", version, kind: "face-scan-2x2", ...saved,
+    photos: SLOTS2.map((s) => saved.scans[s]?.jpeg ?? ""), photoNames: SLOTS2,
+    shown: r?.shown, problem: r?.problem, doubtful: r?.doubtful, conflicts: r?.conflicts,
+    screen: [innerWidth, innerHeight], agent: navigator.userAgent,
+  }, null, 1);
+  const btn = document.querySelector<HTMLElement>("[data-share2]");
+  const how = await sendReport(json, `cube-scan-2x2-${new Date(saved.at).toISOString().slice(0, 16).replace(/[:T]/g, "-")}.json`, "What the cube app saw (2x2)");
+  if (btn && how === "pc") btn.textContent = "Sent to your PC ✓";
+}

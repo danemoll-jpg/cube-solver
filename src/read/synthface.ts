@@ -30,9 +30,10 @@ export interface FaceOpts {
   turn?: number;
 }
 
-/** colours: 9 cells as the camera should see them (row by row). */
+/** colours: 9 cells (3x3) or 4 (2x2) as the camera should see them (row by row). */
 export function renderFace(colours: Face[], R: () => number, o: FaceOpts): Img {
   const S = SCAN_SIZE, img = new Uint8ClampedArray(S * S * 4);
+  const N = Math.round(Math.sqrt(colours.length)), H = N / 2;
   const off = o.scene === "offset";
   const size = S * GUIDE * (off ? 0.82 + R() * 0.36 : 0.93 + R() * 0.14);
   const cx = S / 2 + (R() - 0.5) * S * GUIDE * (off ? 0.32 : 0.08);
@@ -54,25 +55,25 @@ export function renderFace(colours: Face[], R: () => number, o: FaceOpts): Img {
     for (let x = 0; x < S; x++) {
       // picture → face coordinates (in cells, -1.5..1.5), with slight perspective
       const px = x - cx, py = y - cy;
-      let u = (px * cs + py * sn) / (size / 3), v = (-px * sn + py * cs) / (size / 3);
+      let u = (px * cs + py * sn) / (size / N), v = (-px * sn + py * cs) / (size / N);
       const persp = 1 + keyX * u + keyY * v;
       u *= persp; v *= persp;
       let c: RGB;
-      const inFace = Math.abs(u) < 1.5 && Math.abs(v) < 1.5;
+      const inFace = Math.abs(u) < H && Math.abs(v) < H;
       if (inFace) {
-        const col = Math.min(2, Math.floor(u + 1.5)), row = Math.min(2, Math.floor(v + 1.5));
-        const k = row * 3 + col;
+        const col = Math.min(N - 1, Math.floor(u + H)), row = Math.min(N - 1, Math.floor(v + H));
+        const k = row * N + col;
         const base = PLASTIC[colours[k]];
         // grooves between pieces and a darker rounded border
-        const fu = u + 1.5 - col, fv = v + 1.5 - row;
+        const fu = u + H - col, fv = v + H - row;
         const groove = Math.min(fu, 1 - fu, fv, 1 - fv) < 0.04 ? 0.82 : 1;
-        const border = Math.max(Math.abs(u), Math.abs(v)) > 1.43 ? 0.55 : 1;
+        const border = Math.max(Math.abs(u), Math.abs(v)) > H - 0.07 ? 0.55 : 1;
         c = [base[0] * jit[k][0] * groove * border, base[1] * jit[k][1] * groove * border, base[2] * jit[k][2] * groove * border];
       } else {
         const inClutter = x > clutter.x && x < clutter.x + clutter.w && y > clutter.y && y < clutter.y + clutter.h;
         c = inClutter ? clutter.c : table;
         // a bit of the cube's dark side just outside the face (seen at a slight angle)
-        if (Math.max(Math.abs(u), Math.abs(v)) < 1.62) c = [c[0] * 0.4, c[1] * 0.4, c[2] * 0.4];
+        if (Math.max(Math.abs(u), Math.abs(v)) < H + 0.12) c = [c[0] * 0.4, c[1] * 0.4, c[2] * 0.4];
       }
       const shade = expo * (1 + light.gx * (x / S - 0.5) + light.gy * (y / S - 0.5));
       let r = c[0] * shade * tint[0], g = c[1] * shade * tint[1], b = c[2] * shade * tint[2];

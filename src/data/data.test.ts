@@ -83,6 +83,20 @@ describe("3x3 CFOP data", () => {
 });
 
 describe("2x2 data", () => {
+  it("white-layer corner cases: 5 different, each only moves the front-right white corner", () => {
+    const cs = stage(cube2, "layer").cases!;
+    expect(cs.length).toBe(5);
+    const keyOf = (s: State) => s.filter((k) => k.home.join() === "1,-1,1").map((k) => k.homeN.join() + ">" + k.pos.join() + ">" + k.n.join()).sort().join(" ");
+    const keys = cs.map((c) => {
+      for (const a of c.algs) {
+        const s = caseState(a);
+        expect(piecesHome(s, (h) => h[1] === -1 && isCorner(h) && !(h[0] === 1 && h[2] === 1)), `${c.id}: ${a}`).toBe(true);
+        expect(keyOf(s), `${c.id}: ${a} is a different case`).toBe(keyOf(caseState(c.algs[0])));
+      }
+      return keyOf(caseState(c.algs[0]));
+    });
+    expect(distinct(keys)).toBe(true);
+  });
   it("top-yellow cases: 7 different, keep the white layer", () => {
     const cs = stage(cube2, "top").cases!;
     for (const c of cs) for (const a of c.algs) expect(cornersD(applyAlg(solved(), a)), `${c.id}: ${a}`).toBe(true);

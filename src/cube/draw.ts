@@ -22,7 +22,7 @@ const BODY = "#1f2328";
  *  f2l-pair: cross + the front-right pair · oll: top shows yellow-or-not ·
  *  eo: like oll but only edges · pll: all · pll-corners: top corners only
  */
-export type Mask = "full" | "cross" | "f2l" | "f2l-pair" | "oll" | "eo" | "pll" | "pll-corners";
+export type Mask = "full" | "cross" | "f2l" | "f2l-pair" | "oll" | "eo" | "pll" | "pll-corners" | "layer";
 
 function colourFor(k: Sticker, mask: Mask): string {
   const real = COLOURS[faceOf(k.homeN)];
@@ -45,6 +45,8 @@ function colourFor(k: Sticker, mask: Mask): string {
       return ll ? (k.homeN[1] === 1 ? COLOURS.U : GREY) : real;
     case "eo":
       return ll ? (isEdge(h) && k.homeN[1] === 1 ? COLOURS.U : GREY) : real;
+    case "layer": // 2x2 white layer: only the bottom pieces coloured
+      return h[1] === -1 ? real : GREY;
     case "pll-corners":
       return ll && isEdge(h) && k.homeN[1] !== 1 ? GREY : real;
   }

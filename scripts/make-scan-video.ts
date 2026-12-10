@@ -2,7 +2,8 @@
 // then the five sides of a known cube shown one after another, straight on,
 // with short gaps while the cube is turned. Edge plays it as the camera with
 // --use-file-for-fake-video-capture. Writes <dir>/<scene>.y4m + expected.txt.
-// Run: npm run scan:video -- [dir] [scene]
+// Run: npm run scan:video -- [dir] [scene] [2x2]
+// With "2x2": a 2x2 (Anti-Sune case, held turned) shown top, front, right, back, left.
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { applyAlg, caseState, reHold, type Face } from "../src/cube/sim";
@@ -12,16 +13,22 @@ import { probsFromState } from "../src/read/fit";
 import { findStep, routeFor } from "../src/read/stage";
 import { renderEmpty, renderFace, rng, type Scene } from "../src/read/synthface";
 import type { Img } from "../src/read/colour";
+import { cube2 } from "../src/data/cube2";
+import { FACELETS2, SLOTS2, truth2 } from "../src/read/faces2";
+import { findStep2, routeFor2 } from "../src/read/stage2";
 
 const dir = process.argv[2] ?? "test-photos/scan-video";
 const scene = (process.argv[3] ?? "normal") as Scene;
+const two = process.argv[4] === "2x2";
 mkdirSync(dir, { recursive: true });
 // Dan's case from dan-01/dan-02 (eye check): headlights, OLL 23, with a top turn
 const oll23 = cube3.stages.find((s) => s.id === "oll")!.cases!.find((c) => c.id === "oll-23")!;
 const cube = reHold(applyAlg(caseState(oll23.algs[0]), "U"));
 const truth = probsFromState(cube).map((q) => (Object.keys(q) as Face[]).find((k) => q[k] === 1)!);
-const f = findStep(cube);
-const expected = routeFor(f);
+const anti = cube2.stages.find((s) => s.id === "top")!.cases!.find((c) => c.id === "antisune")!;
+const cube2s = applyAlg(applyAlg(caseState(anti.algs[0]), "U"), "y");
+const truth2s = truth2(cube2s);
+const expected = two ? routeFor2(findStep2(cube2s)) : routeFor(findStep(cube));
 
 const FPS = 10, UP = 2; // 200 px pictures shown at 400 px
 const R = rng(2026);
@@ -29,10 +36,16 @@ const frames: Img[] = [];
 const hold = (img: Img, secs: number) => { for (let i = 0; i < secs * FPS; i++) frames.push(img); };
 hold(renderEmpty(R), 1.5);
 // red before orange, to check sides are known by their middle, not by order
-for (const side of ["U", "F", "L", "B", "R"] as const) {
-  hold(renderFace(CELL[side].map((i) => truth[i]), R, { scene }), 2.5);
-  hold(renderEmpty(R), 0.8);
-}
+if (two)
+  for (const slot of SLOTS2) {
+    hold(renderFace(FACELETS2.filter((f) => f.slot === slot).map((f) => truth2s[f.i]), R, { scene }), 2.5);
+    hold(renderEmpty(R), 0.8);
+  }
+else
+  for (const side of ["U", "F", "L", "B", "R"] as const) {
+    hold(renderFace(CELL[side].map((i) => truth[i]), R, { scene }), 2.5);
+    hold(renderEmpty(R), 0.8);
+  }
 
 const W = 200 * UP;
 const parts: Buffer[] = [Buffer.from(`YUV4MPEG2 W${W} H${W} F${FPS}:1 Ip A1:1 C420jpeg\n`)];
@@ -51,6 +64,7 @@ for (const img of frames) {
     }
   parts.push(Buffer.from("FRAME\n"), Y, U, V);
 }
-writeFileSync(join(dir, `${scene}.y4m`), Buffer.concat(parts));
-writeFileSync(join(dir, "expected.txt"), expected + "\n");
-console.log(`wrote ${join(dir, scene + ".y4m")} (${frames.length} frames, ${frames.length / FPS} s); expected step ${expected}`);
+const name = two ? `${scene}-2x2` : scene;
+writeFileSync(join(dir, `${name}.y4m`), Buffer.concat(parts));
+writeFileSync(join(dir, two ? "expected-2x2.txt" : "expected.txt"), expected + "\n");
+console.log(`wrote ${join(dir, name + ".y4m")} (${frames.length} frames, ${frames.length / FPS} s); expected step ${expected}`);

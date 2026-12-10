@@ -5,6 +5,21 @@ the app on his phone, shows it the puzzle, and it tells him **only the next
 step and its algorithm(s)** for *his* method. Not a full solver.
 
 
+
+## Round 5 — the 2x2, properly (version 3.1, 2026-12-10)
+Dan confirmed his 2x2 method: "white layer first", then the top. Items:
+1. [x] Data (`src/data/cube2.ts`): method marked confirmed. White layer: 5 pictures of the front-right white corner (on top, white facing right / you / up; in its gap twisted two ways), each "repeat the Sexy move" (×1–×5, shown as "Sexy move ×5") plus a short way; tips under the pictures. Yellow top: the 7 cases with big nicknames (Sune, Anti-Sune, H, Pi, U/headlights, T, L/bowtie). Top corners: adjacent / diagonal swap. Named chunks as on the 3x3.
+2. [x] Camera scan (`src/ui/scanflow2.ts`, `src/read/faces2.ts`, `scan2.ts`, `stage2.ts`): 4 dots, auto-capture. No middles on a 2x2, so the sides are known by order: top (side facing you at the bottom of the square), front, then turn the whole cube a quarter to the left for right, back, left. Colours: each sticker named by its own look, orange/red split by hue, then the 3x3 classifier with those as references; corners fitted (every corner once, twists add up). The step is found whichever way the cube is held (all 24 holds). "Is this your cube?" with tap-to-fix, red rings, rescan a side; never a different cube.
+3. [x] "Pick it myself" for the 2x2 (`#/2x2/pick`), plain words, same as the 3x3.
+4. [x] Tests: `src/read/scan2.test.ts` fake 2x2 scans — normal 100% right, dim 80% + 20% right with red rings, glare 85% + 10% ringed + 1 "scan again", off the guide 100%; 0 confidently wrong; empty table never captures. Every case found in all 24 holds; every white-layer alg checked by the simulator. Browser end-to-end with a fake camera (`npm run scan:video -- test-photos/scan-video normal 2x2`, then `npm run scan:check -- test-photos/scan-video/normal-2x2.y4m`): Anti-Sune found.
+5. [x] Version 3.1, pushed to main (Pages).
+
+### For Dan to check (Round 5)
+1. Open https://danemoll-jpg.github.io/cube-solver/ (home says "Version 3.1"), tap the 2x2, "Show me your cube": top, front, then turn the whole cube left three times.
+2. Does "Is this your cube?" match? Tap "Send what the app saw" if not.
+3. Try a white corner on top: does the picture and "Sexy move ×N" match what drops it in?
+Built, not confirmed on device.
+
 ## Round 4 — online (GitHub Pages), version 3.0 (2026-12-10)
 Dan said "sounds good" to: push 2.9, put the app online, then a 2x2 round (not started).
 - [x] Workflow `.github/workflows/pages.yml`: on every push to main → quick tests (cube, data, smart) → build → publish dist/ to https://danemoll-jpg.github.io/cube-solver/. Pages turned on (source: GitHub Actions).

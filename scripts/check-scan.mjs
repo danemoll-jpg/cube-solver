@@ -10,7 +10,9 @@ import { dirname, join, resolve } from "node:path";
 const video = resolve(process.argv[2] ?? "test-photos/scan-video/normal.y4m");
 const out = process.argv[3] ?? "shots-tmp/scan";
 mkdirSync(out, { recursive: true });
-const expected = readFileSync(join(dirname(video), "expected.txt"), "utf8").trim();
+const two = video.includes("-2x2");
+const P = two ? "2x2" : "3x3";
+const expected = readFileSync(join(dirname(video), two ? "expected-2x2.txt" : "expected.txt"), "utf8").trim();
 const exe = ["C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe", "C:/Program Files/Microsoft/Edge/Application/msedge.exe"].find(existsSync);
 const base = process.env.BASE ?? "http://127.0.0.1:4173/";
 const browser = await chromium.launch({
@@ -22,13 +24,13 @@ const page = await ctx.newPage();
 const errors = [];
 page.on("pageerror", (e) => errors.push(String(e)));
 page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
-await page.goto(base + "#/3x3/scan/new");
+await page.goto(base + `#/${P}/scan/new`);
 const t0 = Date.now();
 let shot = 0;
 const says = new Set();
 while (Date.now() - t0 < 60_000) {
   const hash = await page.evaluate(() => location.hash);
-  if (hash === "#/3x3/check") break;
+  if (hash === `#/${P}/check`) break;
   const say = await page.locator("#say").textContent().catch(() => "");
   if (say) says.add(say.trim());
   const dbg = await page.evaluate(() => window.__scan).catch(() => null);
@@ -37,13 +39,13 @@ while (Date.now() - t0 < 60_000) {
   await page.waitForTimeout(250);
 }
 const secs = ((Date.now() - t0) / 1000).toFixed(1);
-const atCheck = (await page.evaluate(() => location.hash)) === "#/3x3/check";
+const atCheck = (await page.evaluate(() => location.hash)) === `#/${P}/check`;
 await page.screenshot({ path: `${out}/check.png`, fullPage: true });
 let route = "(no check screen)";
 let rings = -1;
 if (atCheck) {
   rings = await page.locator('rect[stroke="#e11d48"]').count();
-  const yes = page.locator("[data-yes]");
+  const yes = page.locator(two ? "[data-yes2]" : "[data-yes]");
   if (await yes.isEnabled()) { await yes.click(); await page.waitForTimeout(2500); route = (await page.evaluate(() => location.hash)).slice(1); }
   else route = "(Yes disabled: red rings)";
   await page.screenshot({ path: `${out}/step.png`, fullPage: true });

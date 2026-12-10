@@ -147,3 +147,5 @@ main.smart .btn.big { margin: 10px 0; }
 .live-pics figure { margin: 0; text-align: center; }
 .live-pics figcaption { font-size: 12px; color: var(--muted); }
 .live-pics svg.net { max-width: 100%; height: auto; }
+.tips-box { margin-top: 14px; background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 8px 12px; }
+.tips-box summary { font-weight: 600; cursor: pointer; }
