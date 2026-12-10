@@ -6,8 +6,10 @@ import { applyAlg, solved } from "../cube/sim";
 import { stateToKociemba, kociembaToState } from "./facelets";
 
 export interface LinkEvents {
-  facelets(str: string): void;
-  move(move: string): void;
+  /** serial: the cube's change counter (0–255) for the last change this string includes. */
+  facelets(str: string, serial?: number): void;
+  /** move like "R" or "R'" (cube's own names, white on top); serial: this change's number. */
+  move(move: string, serial?: number): void;
   battery(percent: number): void;
   hardware(model: string): void;
   disconnect(): void;
@@ -34,8 +36,8 @@ export async function connectGan(on: LinkEvents, askCode: AskCode): Promise<Cube
   const conn = await connectGanCube((device, last) => askCode(device.name ?? "", !!last));
   conn.events$.subscribe((e) => {
     switch (e.type) {
-      case "FACELETS": on.facelets(e.facelets); break;
-      case "MOVE": on.move(e.move); break;
+      case "FACELETS": on.facelets(e.facelets, e.serial); break;
+      case "MOVE": on.move(e.move.trim(), e.serial); break;
       case "BATTERY": on.battery(e.batteryLevel); break;
       case "HARDWARE": on.hardware(e.hardwareName ?? ""); break;
       case "DISCONNECT": on.disconnect(); break;
@@ -68,13 +70,19 @@ export class FakeCube implements CubeLink {
   model = "Fake cube";
   /** Set to false to act like a cube with the wrong code (sends nothing). */
   talks = true;
+  /** Act like a real GAN cube that sends its new string before the turn's own message. */
+  stringFirst = false;
+  /** Act like a cube that doesn't answer when asked for its string. */
+  deaf = false;
+  /** The cube's change counter (0–255). */
+  serial = 0;
   private on: LinkEvents | null = null;
   constructor(public facelets = stateToKociemba(solved())) {}
   attach(on: LinkEvents) { this.on = on; }
   async ask(what: "FACELETS" | "BATTERY" | "HARDWARE" | "RESET") {
     if (!this.on || !this.talks) return;
     if (what === "RESET") this.facelets = stateToKociemba(solved());
-    if (what === "FACELETS") this.on.facelets(this.facelets);
+    if (what === "FACELETS" && !this.deaf) this.on.facelets(this.facelets, this.serial);
     if (what === "BATTERY") this.on.battery(this.battery);
     if (what === "HARDWARE") this.on.hardware(this.model);
   }
@@ -83,11 +91,14 @@ export class FakeCube implements CubeLink {
     for (const m of alg.trim().split(/\s+/).filter(Boolean)) {
       for (const one of m.endsWith("2") ? [m[0], m[0]] : [m]) {
         this.facelets = stateToKociemba(applyAlg(kociembaToState(this.facelets), one));
-        if (this.talks) this.on?.move(one);
+        this.serial = (this.serial + 1) & 0xff;
+        if (!this.talks) continue;
+        if (this.stringFirst) this.on?.facelets(this.facelets, this.serial);
+        this.on?.move(one, this.serial);
       }
     }
   }
   /** Jump to a cube string (as if the cube was turned while not connected). */
-  set(str: string) { this.facelets = str; if (this.talks) this.on?.facelets(str); }
+  set(str: string) { this.facelets = str; this.serial = (this.serial + 1) & 0xff; if (this.talks) this.on?.facelets(str, this.serial); }
   async disconnect() { this.on?.disconnect(); this.on = null; }
 }

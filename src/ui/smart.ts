@@ -37,7 +37,20 @@ let batteryTimer: number | null = null;
 let rerender: () => void = () => {};
 let appVersion = "";
 /** What the cube said, for "Send what the cube says": its first and latest strings and the last turns. */
-let said: { first: string | null; last: string | null; strings: number; moves: { m: string; at: number }[] } = { first: null, last: null, strings: 0, moves: [] };
+interface Said {
+  first: string | null; last: string | null; strings: number; moves: { m: string; at: number }[];
+  /** Everything the cube sent, newest last (up to 150). */
+  events: { at: number; type: string; move?: string; serial?: number; facelets?: string; applied?: string }[];
+  asks: number; noReply: number;
+  /** Times the cube's string disagreed with the turns we had followed. */
+  mismatches: { at: number; followed: string; cube: string }[];
+}
+const newSaid = (): Said => ({ first: null, last: null, strings: 0, moves: [], events: [], asks: 0, noReply: 0, mismatches: [] });
+let said: Said = newSaid();
+const logEvent = (e: Said["events"][number]) => { said.events.push(e); if (said.events.length > 150) said.events.shift(); };
+/** Asked the cube for its string after it went still, waiting for the answer. */
+let asked = 0;
+let lastMoveAt = 0;
 /** Counts connections, so events from an old one are ignored. */
 let gen = 0;
 
@@ -60,22 +73,34 @@ export function connect() {
   pending = false;
   battery = null;
   model = "";
-  said = { first: null, last: null, strings: 0, moves: [] };
+  said = newSaid();
+  asked = 0;
   const mine = ++gen;
   const live = () => mine === gen && link !== null;
   const on: LinkEvents = {
-    facelets: (str) => {
+    facelets: (str, serial) => {
       if (!live()) return;
       said.first ??= str; said.last = str; said.strings++;
-      if (!follower.facelets(str)) return;
+      logEvent({ at: Date.now(), type: "FACELETS", serial, facelets: str });
+      const followed = follower.moves > 0 ? follower.rawString() : null;
+      if (!follower.facelets(str, serial)) return;
+      if (followed && followed !== str) {
+        said.mismatches.push({ at: Date.now(), followed, cube: str });
+        if (said.mismatches.length > 20) said.mismatches.shift();
+      }
+      asked = 0;
       if (status === "waiting") { status = "on"; clearWait(); refresh(); }
-      settleSoon(0);
+      // the cube is always right; but don't jump while Dan is still turning
+      settleSoon(Math.max(0, SETTLE_MS - (Date.now() - lastMoveAt)));
     },
-    move: (m) => {
+    move: (m, serial) => {
       if (!live()) return;
-      said.moves.push({ m, at: Date.now() });
+      lastMoveAt = Date.now();
+      said.moves.push({ m, at: lastMoveAt });
       if (said.moves.length > 50) said.moves.shift();
-      if (!follower.move(m)) { void link?.ask("FACELETS").catch(() => undefined); return; }
+      const r = follower.move(m, serial);
+      logEvent({ at: lastMoveAt, type: "MOVE", move: m, serial, applied: String(r) });
+      if (r === false) void link?.ask("FACELETS").catch(() => undefined);
       settleSoon(SETTLE_MS);
     },
     battery: (b) => { if (!live()) return; battery = Math.max(0, Math.min(100, Math.round(b))); refreshBar(); },
@@ -219,7 +244,18 @@ function settle() {
   settleTimer = null;
   if (status !== "on") return;
   if (paused) { pending = true; refreshBar(); return; }
-  if (follower.moves > 0) void link?.ask("FACELETS").catch(() => undefined); // re-check against the cube's own state
+  // turns were followed since the cube's last string: ask the cube for its own string and wait for it
+  // (it replaces what we followed); after two tries without an answer, go with the turns we followed
+  if (follower.moves > 0 && asked < 2) {
+    asked++;
+    said.asks++;
+    logEvent({ at: Date.now(), type: "ASK" });
+    void link?.ask("FACELETS").catch(() => undefined);
+    settleSoon(1500);
+    return;
+  }
+  if (follower.moves > 0) { said.noReply++; logEvent({ at: Date.now(), type: "NO-REPLY" }); }
+  asked = 0;
   const r = follower.step(store.getMode("3x3"));
   if (!r) return;
   store.setFound({ route: r.route, ...noteFor(r.found, r.cube, "cube"), at: Date.now() });
@@ -252,6 +288,7 @@ export async function sendCube() {
     firstFacelets: said.first, facelets: said.last, stringsReceived: said.strings,
     appCube: cube ? stateToKociemba(cube) : null, step: step?.route ?? null, stepKind: step?.found.kind ?? null,
     movesSinceString: follower.moves, lastMoves: said.moves,
+    asksForString: said.asks, askedButNoReply: said.noReply, mismatches: said.mismatches, events: said.events,
     agent: navigator.userAgent,
   }, null, 1);
   const btn = document.querySelector<HTMLElement>("[data-smart-send]");

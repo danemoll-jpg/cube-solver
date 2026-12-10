@@ -4,7 +4,7 @@
 import { applyAlg, type State } from "../cube/sim";
 import { findStep, routeFor, type Found } from "../read/stage";
 import type { Mode } from "../store";
-import { fromRaw, kociembaToState } from "./facelets";
+import { fromRaw, kociembaToState, stateToKociemba } from "./facelets";
 
 /** Steps without a card of their own go to the "Your cube" screen. */
 export const routeOfStep = (f: Found) => (["solved", "turn-top", "f2l-stuck"].includes(f.kind) ? "/3x3/found" : routeFor(f));
@@ -12,19 +12,40 @@ export const routeOfStep = (f: Found) => (["solved", "turn-top", "f2l-stuck"].in
 export class Follower {
   /** The cube in its own hold and names (white on top). */
   private raw: State | null = null;
-  /** Moves seen since the last full string (for the record only). */
+  /** Moves applied since the last full string (the screen waits for the cube's own string to confirm them). */
   moves = 0;
+  /**
+   * The cube numbers every change (0–255, round and round). This is the number of the
+   * last change already in `raw`, so a turn the cube's string already includes isn't
+   * applied twice (a string can arrive before the turn's own message).
+   */
+  private serial: number | null = null;
 
-  /** A full string from the cube: replaces whatever we had. False if it isn't a real cube. */
-  facelets(str: string): boolean {
-    try { this.raw = kociembaToState(str); this.moves = 0; return true; } catch { return false; }
+  /** A full string from the cube: replaces whatever we had (the cube is always right). False if it isn't a real cube. */
+  facelets(str: string, serial?: number): boolean {
+    try { this.raw = kociembaToState(str); } catch { return false; }
+    this.moves = 0;
+    this.serial = serial ?? null;
+    return true;
   }
-  /** One turn (cube's own names). False until the first full string has come. */
-  move(m: string): boolean {
+  /**
+   * One turn (cube's own names). "skip" if the cube's last string already had it;
+   * false until the first full string has come, or if it can't be read.
+   */
+  move(m: string, serial?: number): boolean | "skip" {
     if (!this.raw) return false;
-    try { this.raw = applyAlg(this.raw, m); this.moves++; return true; } catch { return false; }
+    if (serial !== undefined && this.serial !== null) {
+      const ahead = (serial - this.serial) & 0xff;
+      if (ahead === 0 || ahead > 128) return "skip"; // already in the state
+    }
+    try { this.raw = applyAlg(this.raw, m); } catch { return false; }
+    this.moves++;
+    if (serial !== undefined) this.serial = serial;
+    return true;
   }
   get known() { return this.raw !== null; }
+  /** The followed cube as the cube's own string (to compare with what the cube says). */
+  rawString(): string | null { return this.raw ? stateToKociemba(this.raw) : null; }
   /** The cube as the app holds it: yellow on top, green in front. */
   cube(): State | null { return this.raw ? fromRaw(this.raw) : null; }
   /** The next step, or null if there's no cube yet. */

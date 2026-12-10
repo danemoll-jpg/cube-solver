@@ -173,6 +173,8 @@ Home screen says **"Version 2.3 — smart cube"**.
    **TODO-ARCHIVE.md**. CLAUDE.md updated, version text "2.3", phone server
    restarted with the new build.
 
+Version 2.5 (2026-12-10, after Dan: right step on connecting (OLL 35), one turn later "White cross" and it stayed wrong): turn maths checked against the library (all 12 turns from OLL 35 match, "D" = his yellow top keeps the top step); cause not proven on the PC — likely a turn counted twice (GAN cubes can send the new string before the turn's own message) plus no fresh string after; now turns carry the cube's change number and are never applied twice, and after the cube goes still the app asks for the cube's own string and waits for it (asks twice, then uses the followed turns) before changing the step; "Send what the cube says" now includes every event, asks/answers and any disagreement. Browser check 25/25.
+
 Version 2.4 (2026-12-10, after Dan: cube solved but the app showed it scrambled): the conversion is now also checked against gan-web-bluetooth's own facelet function on 200 random turn sequences (all match, so the cube itself had most likely lost track); "My cube is solved — reset it" is now in the smart-cube strip on every 3x3 screen (with "Cube looks scrambled? If it's actually solved, tap this:" right after connecting) and on the Smart cube screen; new "Send what the cube says" (raw strings, model, protocol Gen2/3/4, last 50 turns → test-photos/from-phone/). Browser check 22/22.
 
 Fix (2026-12-10, after Dan: "Link is not working for my android"): the setup page at :5080 linked to the Tailscale address (100.x); it now links to the address it was opened on (home Wi-Fi 10.0.0.224 first in the console too).

@@ -207,4 +207,44 @@ describe("against gan-web-bluetooth's own facelet function", () => {
       expect(same(fromCube(lib), applyAlg(solved(), moves.map(moveFromCube).join(" ")))).toBe(true);
     }
   });
+
+  // Dan's real cube (2026-12-10): right after connecting it showed OLL 35 correctly, one turn later "White cross".
+  const libAfter = (seq: string[]) => {
+    let c = SOLVED_C;
+    for (const m of seq) for (let t = 0; t < (m.endsWith("'") ? 3 : m.endsWith("2") ? 2 : 1); t++) c = mul(c, BASIC[m[0]]);
+    return lib().toKociembaFacelets(c.cp, c.co, c.ep, c.eo);
+  };
+  const oll35 = "R U2 R2 F R F' R U2 R'"; // app's names
+  const toOll35 = parseAlg(oll35).reverse().map((m) => moveFromCube(m.face + ["", "'", "2", ""][(4 - m.amount) % 4 === 1 ? 0 : (4 - m.amount) % 4 === 2 ? 2 : 1]));
+
+  it("OLL 35 from the library's own string, then every single turn: followed turn = the cube's new string", () => {
+    const start = libAfter(toOll35);
+    expect(new Follower().facelets(start)).toBe(true);
+    const f0 = new Follower(); f0.facelets(start);
+    expect(f0.step("full")!.route).toBe("/3x3/oll/c/oll-35");
+    for (const m of ["U", "U'", "D", "D'", "R", "R'", "L", "L'", "F", "F'", "B", "B'"]) {
+      const f = new Follower();
+      f.facelets(start, 10);
+      expect(f.move(m + " ".slice(m.length - 1), 11)).toBe(true); // the library sends "U " for a clockwise turn
+      expect(f.rawString(), m).toBe(libAfter([...toOll35, m]));
+      const g = new Follower();
+      g.facelets(libAfter([...toOll35, m]), 11);
+      expect(f.step("full")!.route, m).toBe(g.step("full")!.route);
+    }
+    // turning the yellow top (the cube's D) keeps the step on the top: never "White cross"
+    const f = new Follower(); f.facelets(start, 10); f.move("D", 11);
+    expect(f.step("full")!.route).not.toBe("/3x3/cross");
+  }, 60_000);
+
+  it("a turn the cube's string already has is not applied twice (string before the turn's message)", () => {
+    const start = libAfter(toOll35);
+    const f = new Follower();
+    f.facelets(start, 10);
+    f.facelets(libAfter([...toOll35, "D"]), 11); // the cube's new string, which includes the turn
+    expect(f.move("D", 11)).toBe("skip"); // then the turn's own message: already in
+    expect(f.rawString()).toBe(libAfter([...toOll35, "D"]));
+    expect(f.move("D", 12)).toBe(true); // a new turn is applied
+    expect(f.move("D", 9)).toBe("skip"); // an old one never is
+  });
+
 });

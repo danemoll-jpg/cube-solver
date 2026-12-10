@@ -158,6 +158,26 @@ results.resetGivesSolved = h10 === "#/3x3/found" && ((await p5.locator("main").t
 await p5.screenshot({ path: `${out}/11-after-reset.png` });
 results.landsOn = String(results.landsOn) === "" ? false : true;
 
+// 11. like a real GAN cube: the new string arrives before each turn's own message (turns must not count twice)
+const p6 = await ctx.newPage();
+watch(p6);
+await p6.goto(`${base}?fakecube=${start}#/3x3`);
+await p6.click("[data-smart-connect]");
+await waitHash(p6, (x) => x === expectOll);
+await p6.evaluate(() => { (window as unknown as { __fakeCube: { stringFirst: boolean } }).__fakeCube.stringFirst = true; });
+await play(p6, "D"); // Dan turns the yellow top once
+await p6.waitForTimeout(1500);
+results.stringFirstTopTurnStays = (await hash(p6)) === expectOll;
+await play(p6, "D'");
+await play(p6, doAlg);
+h = await waitHash(p6, (x) => x !== expectOll, 5000);
+results.stringFirstFollows = h.startsWith("#/3x3/pll") || h === "#/3x3/found" ? true : h;
+// a cube that doesn't answer when asked: after two tries it goes with the followed turns
+await p6.evaluate(() => { const f = (window as unknown as { __fakeCube: { stringFirst: boolean; deaf: boolean } }).__fakeCube; f.stringFirst = false; f.deaf = true; });
+await play(p6, undoAlg);
+h = await waitHash(p6, (x) => x === expectOll, 8000);
+results.deafStillFollows = h === expectOll || h;
+
 const ok = Object.values(results).every((v) => v === true) && errors.length === 0;
 console.log(JSON.stringify({ case: oll.id, results, errors, ok }, null, 1));
 await browser.close();
