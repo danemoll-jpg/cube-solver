@@ -19,7 +19,11 @@
 - Colour scheme everywhere: yellow top, white bottom, green front, orange
   right, red left, blue back. Animations get it from setup "z2" on
   cubing.js's white-top cube.
-- Hosting (later, with Dan's OK): GitHub Pages. Camera needs HTTPS.
+- Hosting: GitHub Pages, https://danemoll-jpg.github.io/cube-solver/ (Dan's OK
+  2026-12-10). **Deploy = push to main** (`.github/workflows/pages.yml`: quick
+  tests, build, publish dist/). The repo is public: never commit test photos,
+  certificates, logs or anything personal. Online, "Send…" buttons share or
+  download the file (`src/ui/send.ts`); from `npm run phone` they post to the PC.
 - No API keys in v1.
 
 ## Code Style & Architecture
@@ -100,5 +104,5 @@
 ## Where things stand
 **Always check `TODO.md` for the current objective before starting work.**
 Finished rounds (1, 2, 2 fix) are in `TODO-ARCHIVE.md`, word for word.
-Round 1 (guided reminder, 3x3 CFOP + 2x2) built 2026-12-09; on Dan's iPad the picture-picking works, the photo flow was confusing. Round 2 (read the 3x3 from two corner-on photos) and its fix failed on both of Dan's real tests (dan-01: keyboard; dan-02: outline drifted onto the table, brown read as yellow) — lining up the outline was the real problem. **Round 2b built 2026-12-10: straight-on face scan with auto-capture, the old reader deleted, the solving step can no longer override clear stickers.** Fake scans: normal 100% right step, off-guide 98.5%, dim 67% (+33% right with red rings), glare 76% (+14% ringed); 0 confidently wrong anywhere. Dan's check of 2b: "it's fine" (no scan sent yet). **Round 3 built 2026-12-10: "Connect my smart cube" (GAN over Web Bluetooth), follows the cube live with Pause; tested only with the fake cube (unit tests + 18/18 headless browser checks). Built, not confirmed on device** (home screen "Version 2.3 — smart cube"). **Current: Dan's check of Round 3 with his charged GAN cube in Chrome on Android and the PC** (TODO.md, "For Dan to check (Round 3)"); the cube model is still unknown. Dan uses Chrome, not Safari. Nothing is hosted; GitHub Pages only with Dan's OK.
+Round 1 (guided reminder, 3x3 CFOP + 2x2) built 2026-12-09; on Dan's iPad the picture-picking works, the photo flow was confusing. Round 2 (read the 3x3 from two corner-on photos) and its fix failed on both of Dan's real tests (dan-01: keyboard; dan-02: outline drifted onto the table, brown read as yellow) — lining up the outline was the real problem. **Round 2b built 2026-12-10: straight-on face scan with auto-capture, the old reader deleted, the solving step can no longer override clear stickers.** Fake scans: normal 100% right step, off-guide 98.5%, dim 67% (+33% right with red rings), glare 76% (+14% ringed); 0 confidently wrong anywhere. Dan's check of 2b: "it's fine" (no scan sent yet). **Round 3 built 2026-12-10: "Connect my smart cube" (GAN over Web Bluetooth), follows the cube live with Pause; tested only with the fake cube (unit tests + 18/18 headless browser checks). Built, not confirmed on device** (home screen "Version 2.3 — smart cube"). **Current: Dan's check of Round 3 with his charged GAN cube in Chrome on Android and the PC** (TODO.md, "For Dan to check (Round 3)"); the cube model is still unknown. Dan uses Chrome, not Safari. Online since v3.0 (Round 4) at the Pages link above; every push to main republishes it.
 Repo: github.com/danemoll-jpg/cube-solver, local C:\Users\danmo\cube-solver.

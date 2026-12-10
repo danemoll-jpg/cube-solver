@@ -5,6 +5,7 @@
 // captures by itself (buzz + flash). Yellow first, then the four sides in
 // any order. Then "Is this your cube?" and straight on to the step.
 import { isoSvg, llSvg, COLOURS } from "../cube/draw";
+import { sendReport } from "./send";
 import { applyAlg, type Face, type State } from "../cube/sim";
 import type { RGB } from "../read/colour";
 import { faceletsOfSlot, readFaces, SLOTS, type FaceReading, type Layout, type Scans, type Slot } from "../read/faces";
@@ -401,21 +402,8 @@ export async function shareReading(version: string) {
   }, null, 1);
   // When the app comes from Dan's PC (npm run phone), send it straight there.
   const btn = document.querySelector<HTMLElement>("[data-share]");
-  try {
-    const res = await fetch("/save-reading", { method: "POST", headers: { "Content-Type": "application/json" }, body: json });
-    if (res.ok) { if (btn) btn.textContent = "Sent to your PC ✓"; return; }
-  } catch { /* not served from the PC: share the file instead */ }
-  const blob = new Blob([json], { type: "application/json" });
-  const file = new File([blob], `cube-scan-${new Date(saved.at).toISOString().slice(0, 16).replace(/[:T]/g, "-")}.json`, { type: "application/json" });
-  if (navigator.canShare?.({ files: [file] })) {
-    await navigator.share({ files: [file], title: "What the cube app saw" }).catch(() => undefined);
-    return;
-  }
-  const a = document.createElement("a");
-  a.href = URL.createObjectURL(blob);
-  a.download = file.name;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  const how = await sendReport(json, `cube-scan-${new Date(saved.at).toISOString().slice(0, 16).replace(/[:T]/g, "-")}.json`, "What the cube app saw");
+  if (btn && how === "pc") btn.textContent = "Sent to your PC ✓";
 }
 
 function when(at: number) {

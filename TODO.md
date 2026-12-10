@@ -4,6 +4,20 @@ Goal: Dan is mid-solve on a puzzle, has forgotten a step after a break. He opens
 the app on his phone, shows it the puzzle, and it tells him **only the next
 step and its algorithm(s)** for *his* method. Not a full solver.
 
+
+## Round 4 — online (GitHub Pages), version 3.0 (2026-12-10)
+Dan said "sounds good" to: push 2.9, put the app online, then a 2x2 round (not started).
+- [x] Workflow `.github/workflows/pages.yml`: on every push to main → quick tests (cube, data, smart) → build → publish dist/ to https://danemoll-jpg.github.io/cube-solver/. Pages turned on (source: GitHub Actions).
+- [x] Only dist/ is published (app code, icons, service worker); test-photos/, .certs/, logs are gitignored and never in dist.
+- [x] "Send what the cube says" / "Share what the app saw": from the PC (npm run phone) still posts to the PC; online it opens the phone's share sheet with the file, else downloads it (`src/ui/send.ts`).
+- [x] Relative paths ("./") so the same build works at / (phone server) and /cube-solver/ (Pages); hash routes, so no 404s.
+
+### For Dan to check (Round 4)
+1. Android Chrome: open https://danemoll-jpg.github.io/cube-solver/ (home says "Version 3.0"), menu → Add to Home screen, open it from there, connect the cube.
+2. iPad: same link, Share → Add to Home Screen (no smart cube on the iPad: no Bluetooth in browsers there).
+3. Turn Wi-Fi off once it's loaded: the app should still open.
+Built, not confirmed on device.
+
 ## Completed Tasks
 * **Scoping (planning chat, 2026-12-09) — done.** Platform,
   stage-detection approach and puzzle order below; all Round 1 questions

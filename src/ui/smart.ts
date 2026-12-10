@@ -11,6 +11,7 @@ import * as store from "../store";
 import { chunksHtml, nowText } from "./chunks";
 import { liveHtml, type LiveView } from "./live";
 import { noteFor } from "./scanflow";
+import { sendReport } from "./send";
 
 type Header = (title: string, back?: string, route?: string) => string;
 type Status = "off" | "picking" | "connecting" | "need-code" | "waiting" | "on" | "lost" | "error";
@@ -325,16 +326,8 @@ export async function sendCube() {
     agent: navigator.userAgent,
   }, null, 1);
   const btn = document.querySelector<HTMLElement>("[data-smart-send]");
-  try {
-    const res = await fetch("/save-reading", { method: "POST", headers: { "Content-Type": "application/json" }, body: json });
-    if (res.ok) { if (btn) btn.textContent = "Sent ✓"; return; }
-  } catch { /* not served from the PC: download it instead */ }
-  const a = document.createElement("a");
-  a.href = URL.createObjectURL(new Blob([json], { type: "application/json" }));
-  a.download = `smart-cube-${Date.now()}.json`;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
-  if (btn) btn.textContent = "Saved as a file ✓";
+  const how = await sendReport(json, `smart-cube-${Date.now()}.json`, "What my smart cube says");
+  if (btn) btn.textContent = how === "pc" ? "Sent ✓" : how === "shared" ? "Shared ✓" : "Saved as a file ✓";
 }
 
 /** "My cube is solved, but the app says it isn't": the cube remembers this as solved. */
