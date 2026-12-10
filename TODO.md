@@ -16,6 +16,10 @@ step and its algorithm(s)** for *his* method. Not a full solver.
 * **Round 2 fix (Code, 2026-12-09) — items 2–8 built, not confirmed on device.** Status per item under "Round 2 fix — status".
 * **Round 2 fix device check (Dan, 2026-12-10, v2.1) — failed (dan-02):** good light, plain background, still the wrong cube; lining up the corner-on outline is the real problem. → Round 2b.
 * **Round 2b (Code, 2026-12-10) — items 1–6 done: straight-on face scan with auto-capture; old two-photo reader deleted. Built, not confirmed on device.** Status per item under "Round 2b — status".
+* **Round 2b device check (Dan, iPad, 2026-12-10) — Dan: "it's fine".** Dan
+  said the scan was fine and asked to move on. He didn't go through the
+  checklist item by item, and no "Send what the app saw" scan was received, so
+  the colour check is still tuned on fake scans plus dan-01/dan-02 tops only.
 
 ## Current Objective (Focus Area)
 
@@ -66,6 +70,40 @@ step and its algorithm(s)** for *his* method. Not a full solver.
 - **Data: one file per puzzle** (puzzle → method → stages → cases → algs,
   with a recognition picture and a one-line hint). Dan can edit his own algs
   without touching code. This file is the heart of the app.
+
+### Round 3 — GAN smart cube over Bluetooth (planned 2026-12-10, in progress)
+Why: Dan's main 3x3 is a GAN smart cube (model unknown; battery was dead on
+2026-12-09). Reading it over Bluetooth gives the exact cube state with no
+camera at all. Web Bluetooth works in **Chrome on Android and on the Windows
+PC**, but not on the iPad (every iPad browser is WebKit). Dan uses Chrome.
+1. Add **gan-web-bluetooth** (afedotov, MIT). It supports GAN Gen2, Gen3 and
+   Gen4 cubes (GAN356 i Carry / i3 / i Carry 2, GAN12 ui / Maglev, GAN14 ui,
+   Mini ui, MoYu AI 2023). Record the licence and version in CLAUDE.md.
+2. On the 3x3 screen, add a **"Connect my smart cube"** button, shown only
+   where `navigator.bluetooth` exists. Elsewhere (iPad), show one plain line:
+   "Smart cube works in Chrome on Android or your PC."
+3. **Connect flow:** use the browser's device picker. Some GAN cubes need the
+   cube's MAC address. Try to get it automatically first (watchAdvertisements
+   / manufacturer data). If that isn't possible, ask once in plain words where
+   to find it (GAN app → cube info) and save it on the device. Show the cube's
+   name and battery level once connected. Handle disconnect and reconnect, and
+   show plain errors ("Is the cube switched on and charged?").
+4. **State → step:** convert the cube's facelets to the app's scheme (yellow
+   top, green front; the cube may report white-top). Reuse the existing
+   stage/case detection from the face scan. Jump to the step, then **keep
+   following live**: as Dan turns the cube, update the step (e.g. OLL done →
+   PLL card). No "Is this your cube?" check is needed, because the state is
+   exact. Add a "Pause following" toggle so the screen doesn't jump while he
+   reads.
+5. **Fake cube for tests:** a fake connection that plays facelet strings and
+   moves, so everything can be tested headless. Tests cover every OLL/PLL case,
+   F2L states, solved, and white-top vs yellow-top conversion.
+6. **Dan's check** (cube charged): Chrome on Android and on the PC. Does it
+   connect, show the model, and land on the right step? Does it follow as he
+   turns? Record the model name.
+7. Housekeeping: move the Round 1, Round 2 and Round 2 fix sections word for
+   word into TODO-ARCHIVE.md (per Dan's process; TODO.md has grown past 450
+   lines). Update CLAUDE.md, restart `npm run phone`, bump the version text.
 
 ### Round 2b — straight-on face scan — status (2026-12-10)
 Why: Dan's 2nd real test (dan-02, v2.1, good light, plain background) was
@@ -432,7 +470,6 @@ the firewall for Node.js, allow **Private networks** only. Then on each device
    record as "confirmed on device" separately from "built".
 
 ## Next Steps (Do Not Start Yet)
-- **Round 3 — GAN smart cube over Bluetooth** (see note at the end of Round 2). Deferred: waiting for Dan's cube model and a charged battery.
 - **Round 4 — big cubes 4x4–7x7** (reduction stages + OLL/PLL parity algs,
   the usual "I forgot this" spot). Deferred: needs Dan's method.
 - **Round 5 — Megaminx family** (3x3 up to 7x7-style: Megaminx, Master
