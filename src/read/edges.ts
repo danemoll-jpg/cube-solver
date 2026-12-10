@@ -22,6 +22,14 @@ export function edgeDistance(photo: Img, smooth = 1): DistMap {
       }
       mag[y * w + x] = m;
     }
+  // Edge strength relative to the local brightness, so the faint seams of a
+  // dim (or stickerless) cube count as much as the sharp lines of a lit
+  // laptop or keyboard behind it. The +30 keeps dark sensor noise out.
+  const wide = blur(img, Math.max(4, smooth * 6));
+  for (let i = 0; i < mag.length; i++) {
+    const L = 0.3 * wide.data[i * 4] + 0.59 * wide.data[i * 4 + 1] + 0.11 * wide.data[i * 4 + 2];
+    mag[i] = (mag[i] * 128) / (L + 30);
+  }
   // edges: clearly stronger than noise (relative to this photo's contrast)
   const sorted = Float32Array.from(mag).sort();
   const thr = Math.max(90, sorted[Math.floor(sorted.length * 0.8)]);

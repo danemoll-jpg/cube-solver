@@ -16,3 +16,9 @@ Run (headless, no windows):
 Fake photos for a quick check: `npm run photos:fake` writes 30 drawn pairs to
 `test-photos/synthetic/`; `npm run photos:twisty` redraws them with cubing.js's
 own 3D renderer into `test-photos/synthetic-twisty/` (needs the preview running).
+
+Real pairs in `npm test` too: `npm run photos:decode` writes `1.rgba`/`2.rgba`
+(raw pixels, decoded by headless Edge) next to each real pair; then
+`test/real-photos.test.ts` reads them. `npm run photos:desk` writes 30 dim
+desk scenes (lit laptop + keyboard behind the cube) to
+`test-photos/synthetic-desk/`. An empty `expected.txt` means "not known yet".

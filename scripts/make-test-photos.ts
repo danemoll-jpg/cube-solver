@@ -1,6 +1,6 @@
 // Makes fake photo pairs of known mid-solve cubes for the browser check
 // (scripts/check-read.mjs) and a fake camera video (.y4m) for screenshots.
-// Run: npx vite-node scripts/make-test-photos.ts <outDir> [count]
+// Run: npx vite-node scripts/make-test-photos.ts <outDir> [count] [scene: plain|desk]
 import { mkdirSync, writeFileSync } from "node:fs";
 import { deflateSync } from "node:zlib";
 import { applyAlg, caseState, reHold, turnAndRename } from "../src/cube/sim";
@@ -11,6 +11,7 @@ import type { Img } from "../src/read/colour";
 
 const out = process.argv[2] ?? "test-photos/synthetic";
 const count = +(process.argv[3] ?? 12);
+const scene = (process.argv[4] ?? "plain") as "plain" | "desk";
 const cases = (id: string) => cube3.stages.find((s) => s.id === id)!.cases!;
 
 export function png(img: Img): Buffer {
@@ -55,11 +56,11 @@ list.forEach(({ name, s }, i) => {
   const st = reHold(s);
   const dir = `${out}/${String(i).padStart(2, "0")}-${name}`;
   mkdirSync(dir, { recursive: true });
-  const p1 = renderPhoto(st, 1, 500 + i, { size: 480 }), p2 = renderPhoto(st, 2, 500 + i, { size: 480 });
+  const p1 = renderPhoto(st, 1, 500 + i, { size: 480, scene }), p2 = renderPhoto(st, 2, 500 + i, { size: 480, scene });
   writeFileSync(`${dir}/1.png`, png(p1));
   writeFileSync(`${dir}/2.png`, png(p2));
   writeFileSync(`${dir}/expected.txt`, routeFor(findStep(st)) + "\n");
-  if (i === 0) writeFileSync(`${out}/camera.y4m`, y4m(p1));
+  if (i === 0 && scene === "plain") writeFileSync(`${out}/camera.y4m`, y4m(p1));
 });
 console.log(`wrote ${list.length} photo pairs to ${out}`);
 
@@ -69,7 +70,7 @@ import { invertAlg } from "../src/cube/sim";
 const tw: { dir: string; setup: string; expected: string }[] = [];
 const R2 = rng(7);
 const pick2 = <T>(a: T[]) => a[Math.floor(R2() * a.length)];
-for (let i = 0; i < count; i++) {
+for (let i = 0; i < (scene === "plain" ? count : 0); i++) {
   const stage = ["oll", "pll", "f2l"][i % 3];
   const c = pick2(cases(stage));
   const pre = stage === "f2l" ? pick2(["", "y", "y2", "y'"]) : "";
@@ -84,4 +85,4 @@ for (let i = 0; i < count; i++) {
   writeFileSync(`${dir}/expected.txt`, exp + "\n");
   tw.push({ dir, setup, expected: exp });
 }
-writeFileSync(`${out}-twisty/twisty.json`, JSON.stringify(tw, null, 1));
+if (tw.length) writeFileSync(`${out}-twisty/twisty.json`, JSON.stringify(tw, null, 1));

@@ -12,6 +12,8 @@ step and its algorithm(s)** for *his* method. Not a full solver.
   device; item 7 waiting for Dan.** Status per item is under "Round 1" below.
 * **Round 1 device check (Dan, iPad, 2026-12-09) — partial.** Picture-picking confirmed on device; photo flow rejected as confusing → Round 2.
 * **Round 2 build (Code, 2026-12-09) — items 1–5 built, not confirmed on device; item 6 half done (fake photos yes, Dan's photos not yet); item 7 waiting for Dan.** Status per item under "Round 2 — status".
+* **Round 2 device check (Dan, iPad, 2026-12-09) — failed on the first real photo (dan-01):** the outline locked onto the lit laptop keyboard behind the cube, and the screen wrongly said the cube was held the wrong way. → Round 2 fix.
+* **Round 2 fix (Code, 2026-12-09) — items 2–8 built, not confirmed on device.** Status per item under "Round 2 fix — status".
 
 ## Current Objective (Focus Area)
 
@@ -62,6 +64,86 @@ step and its algorithm(s)** for *his* method. Not a full solver.
 - **Data: one file per puzzle** (puzzle → method → stages → cases → algs,
   with a recognition picture and a one-line hint). Dan can edit his own algs
   without touching code. This file is the heart of the app.
+
+### Round 2 fix — status (2026-12-09)
+Why: Dan's first real export (dim room, lit laptop + keyboard behind a
+stickerless cube): the fit chose f=69/59 up and right of the guide, so all 9
+top samples were keyboard grey; the align scores were never checked; grey
+became white; and the "hold" warning gave the wrong advice.
+All items are **built, not confirmed on device** (headless checks on the PC).
+
+**Accuracy now (right step, no warning):**
+- **Real photos: 1/1** — dan-01 reads as "top: headlights" (OLL 23), first two
+  layers done, both in `npm test` (Node) and in the browser. That answer is
+  **Claude's eye check of the photos, not yet confirmed by Dan**:
+  `test-photos/dan-01/expected.txt` is left empty for Dan to fill in.
+- Fake, `npm test` (360 px): normal **65/66 (98.5%)**, hard **64/66 (97.0%)**
+  (was 90.9%), new **desk** scene (dim stickerless cube held close, washed-out
+  top, lit laptop + keyboard behind) **35/44 (79.5%)** + 6 more right but
+  shown with "check the red rings"; **0 confidently wrong** on normal and desk,
+  1 on hard (oll-17). Wrong hold: **18/20 right advice**, 2 "couldn't see
+  clearly", 0 wrong advice. Empty desk (no cube): **8/8 "couldn't see clearly"**.
+- Fake, browser (480 px, `npm run photos:check`): drawn 30/30, cubing.js 3D
+  30/30, desk 26/30 (the other 4 warned), **0 wrong with no warning**.
+- Typical fit scores (lower = better; the gate is 0.40): normal median 0.04
+  (max 0.19), hard 0.05 (max 0.25), desk 0.23 (max 0.33), dan-01 0.24 / 0.31;
+  the old keyboard fit 0.44 / 0.48; empty desks median 0.47.
+
+0. **Done, nothing to commit.** The work in progress (wide search, read.test,
+   /save-reading) was already in commit 34c45b0 and pushed; the tree was
+   clean. Note: that commit has *one* yaw angle (45°), not three; the
+   3-angle grid is added in this fix (35/45/55°).
+1. **Done.** test-photos/dan-01 (1.jpg, 2.jpg, the export .json, empty
+   expected.txt; gitignored). `npm run photos:decode` turns real pairs into
+   raw pixels (1.rgba/2.rgba) so `npm test` reads them too
+   (`test/real-photos.test.ts`, skipped when there are none).
+2. **Done.** The fit stays near the guide: centre within ±15% of the frame,
+   size ±25%, and a penalty for outline area outside the guide (grown 20%).
+   Edges are now measured relative to local brightness (`edges.ts`), so a
+   dim cube's seams count as much as a lit keyboard's.
+3. **Done.** Sticker colours are scored while fitting (`colourScore` in
+   `align.ts`): even, coloured (or bright-white) patches are good, grey ones
+   cost, the top middle must be yellow-ish (incl. washed-out cream), the top
+   mostly yellow-ish, and the side middles green/orange (photo 1) or
+   blue/red (photo 2). Each photo keeps its best few fits and the pair whose
+   tops (seen in both photos) agree is chosen.
+4. **Done.** Gate (`index.ts`): fit score over 0.40, top middle not
+   yellow-ish, under 75% of stickers clearly coloured, or side middles that
+   can't belong to one cube → "I couldn't see the cube clearly. Fill the
+   outline with the cube and try again." — the photos only, no reading. Also
+   "check the red rings" now from 4 doubtful stickers (was 5).
+5. **Done.** White = bright and colourless compared with the rest of the
+   cube and with its own face; a strongly coloured sample can't be white;
+   a grey sample is marked doubtful (red ring), never a confident white.
+6. **Done.** "Held wrong" only when the middles are clearly seen and fit one
+   real cube; it says what it saw and what to do (white/other on top, photos
+   swapped, photo 2 not turned, photo 2 only a quarter turn — judged from the
+   top pattern — or cube held a quarter off). Shown without a reading.
+7. **Done.** Desk / empty-desk / wrong-hold fake pairs in `npm test` (and
+   `npm run photos:desk` for the browser); real and fake accuracy printed
+   separately. dan-01 gives the correct cube (per the eye check).
+8. **Done.** Phone server restarted with the new build (home screen says
+   "Version 2.1"). `npm test` now takes ~4 min.
+
+Known limits: one real photo pair so far; desk scene still ~1 in 5 warned
+rather than read; reading takes ~1.5 s for both photos on the PC (phone
+not measured); if Dan holds the cube wrong *and* the middles are hard to
+see, he gets "couldn't see clearly" rather than the hold advice.
+
+### For Dan to check (Round 2 fix)
+Phone server is running with the new build. On the iPad (Chrome), same
+Wi-Fi: **https://10.0.0.224:5443/** — the home screen should say
+**"Version 2.1"** (if not, close the app fully and reopen).
+- [ ] dan-01: was your cube's top the "headlights" case (OLL 23 — two top
+      corners showing yellow on the same side, orange side)? If not, tell
+      Code the right step (or write it into test-photos/dan-01/expected.txt).
+- [ ] Same spot, same light: take the two photos again, cube filling the
+      outline. Right step, or "I couldn't see the cube clearly"? Either is
+      OK; a confident wrong step is not.
+- [ ] Hold it wrong on purpose once (e.g. skip turning it for photo 2):
+      does the advice say the right thing?
+- [ ] Whatever happens, tap "Send what the app saw" — it lands in
+      test-photos/from-phone/ on the PC and becomes a test case.
 
 ### Round 2 — status (2026-12-09)
 All "done" items are **built, not confirmed on device** (checked only headless

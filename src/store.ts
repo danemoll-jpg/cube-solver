@@ -42,6 +42,8 @@ export interface SavedRead {
   samples: { 1: Record<number, [number, number, number]>; 2: Record<number, [number, number, number]> };
   cams: [unknown, unknown];
   alignScores: [number, number];
+  /** fit details per photo, for "send what the app saw" */
+  quality?: unknown;
   fixed: Record<number, string>;
 }
 export const getRead = () => get<SavedRead | null>("read.3x3", null);

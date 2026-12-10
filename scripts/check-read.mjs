@@ -5,7 +5,7 @@
 // Run: node scripts/check-read.mjs <photosDir> [screenshotDir]
 import { chromium } from "playwright-core";
 import { existsSync, readdirSync, readFileSync, mkdirSync } from "node:fs";
-import { join } from "node:path";
+import { basename, dirname, join } from "node:path";
 
 const dir = process.argv[2] ?? "test-photos";
 const shots = process.argv[3];
@@ -22,7 +22,7 @@ const find = (d, n) => ["jpg", "jpeg", "png"].map((x) => join(d, `${n}.${x}`)).f
 // every folder (two levels deep) holding a photo pair
 const sub = (d) => readdirSync(d, { withFileTypes: true }).filter((x) => x.isDirectory()).map((x) => join(d, x.name));
 const sets = [...sub(dir), ...sub(dir).flatMap(sub)].filter((d) => find(d, 1) && find(d, 2)).sort();
-let right = 0;
+let right = 0, noReading = 0, confidentWrong = 0;
 const rows = [];
 for (const [k, d] of sets.entries()) {
   const expected = existsSync(join(d, "expected.txt")) ? readFileSync(join(d, "expected.txt"), "utf8").trim() : null;
@@ -37,14 +37,17 @@ for (const [k, d] of sets.entries()) {
   await page.waitForTimeout(200);
   const warn = await page.evaluate(() => document.querySelector(".warn")?.textContent?.trim() ?? "");
   if (shots && k === 0) await page.screenshot({ path: `${shots}/check.png`, fullPage: true });
-  await page.click("[data-yes]");
-  await page.waitForTimeout(400);
-  const got = await page.evaluate(() => location.hash.slice(1));
+  // "couldn't see clearly" / "held the wrong way" screens show no reading and no Yes button
+  const hasYes = await page.$("[data-yes]");
+  if (hasYes) { await page.click("[data-yes]"); await page.waitForTimeout(400); }
+  const got = hasYes ? await page.evaluate(() => location.hash.slice(1)) : warn.startsWith("I couldn't see") ? "(couldn't see clearly)" : "(held wrong)";
   if (shots && k < 3) await page.screenshot({ path: `${shots}/result-${k}.png`, fullPage: true });
   const ok = expected ? got === expected : null;
   if (ok) right++;
-  rows.push(`${ok === null ? "?" : ok ? "ok " : "BAD"} ${d.split(/[\/]/).pop()}  got ${got}${expected && !ok ? `  expected ${expected}` : ""}${warn ? `  [${warn.slice(0, 60)}]` : ""}`);
+  if (!hasYes) noReading++;
+  if (expected && hasYes && !ok && !warn) confidentWrong++;
+  rows.push(`${ok === null ? "?" : ok ? "ok " : "BAD"} ${basename(dirname(d))}/${basename(d)}  got ${got}${expected && !ok ? `  expected ${expected}` : ""}${warn ? `  [${warn.slice(0, 60)}]` : ""}`);
 }
 console.log(rows.join("\n"));
-console.log(`\n${right}/${sets.length} landed on the right step. Page errors: ${errors.length ? errors.join(" | ") : "none"}`);
+console.log(`\n${right}/${sets.length} landed on the right step, ${noReading} showed "couldn't see clearly" / "held wrong", ${confidentWrong} wrong with no warning. Page errors: ${errors.length ? errors.join(" | ") : "none"}`);
 await browser.close();

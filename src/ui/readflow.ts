@@ -34,7 +34,7 @@ export function readStart(header: Header, solvedPic: string): string {
 
 export function cameraScreen(header: Header, n: 1 | 2): string {
   const words = n === 1
-    ? `Hold the cube with <b>yellow on top</b>, <b>green on the left</b> and <b>orange on the right</b>. Get it roughly inside the outline — it doesn't need to be exact.`
+    ? `Hold the cube with <b>yellow on top</b>, <b>green on the left</b> and <b>orange on the right</b>. <b>Fill the outline</b> with the cube — it doesn't need to be exact.`
     : `Now turn the whole cube round so <b>blue is on the left</b> and <b>red on the right</b>. Yellow stays on top.`;
   return `${header(`Photo ${n} of 2`, n === 1 ? "/3x3" : "/3x3/look/1")}<main class="camera">
     <p class="lead">${words}</p>
@@ -83,6 +83,7 @@ async function gotShot(n: 1 | 2, shot: Shot) {
       samples: res.samples,
       cams: res.cams,
       alignScores: res.alignScores,
+      quality: res.quality,
       fixed: {},
     });
     editing = false;
@@ -93,7 +94,7 @@ async function gotShot(n: 1 | 2, shot: Shot) {
   }
 }
 
-function readInWorker(img1: Shot["img"], img2: Shot["img"], wide: boolean): Promise<{ samples: Reading["samples"]; cams: [Cam, Cam]; alignScores: [number, number] }> {
+function readInWorker(img1: Shot["img"], img2: Shot["img"], wide: boolean): Promise<{ samples: Reading["samples"]; cams: [Cam, Cam]; alignScores: [number, number]; quality?: unknown }> {
   return new Promise((resolve, reject) => {
     const w = new Worker(new URL("../read/worker.ts", import.meta.url), { type: "module" });
     w.onmessage = (e) => { w.terminate(); e.data.ok ? resolve(e.data) : reject(e.data.error); };
@@ -116,9 +117,20 @@ export function checkScreen(header: Header): string {
   const shown = r.fit.colours.map((c, i) => (saved.fixed[i] as Face) ?? c);
   const unsure = new Set(r.fit.doubtful);
   const pair = (n: 1 | 2) => `<div class="pair"><img src="${saved.photos[n - 1]}" alt="Photo ${n}">${readSvg(shown, n, unsure)}</div>`;
+  // No reading to show: the outline didn't find the cube, or it was held another way round.
+  if (r.problem === "unclear" || r.problem === "hold") {
+    const words = r.problem === "unclear"
+      ? `I couldn't see the cube clearly. <b>Fill the outline with the cube</b> and try again.`
+      : r.advice ?? "The cube looks held a different way round. Hold it with <b>yellow on top</b> and <b>green on the left</b>, then take the photos again.";
+    return `${header("Let's try again", "/3x3")}<main class="check">
+      <p class="warn">${words}</p>
+      <div class="pair only">${saved.photos.map((p, k) => `<img src="${p}" alt="Photo ${k + 1}">`).join("")}</div>
+      <div class="actions"><a class="btn big" href="#/3x3/look/1">📷 Take the photos again</a></div>
+      <p class="small-links"><button type="button" class="linkish" data-share>Send what the app saw</button> · <a href="#/3x3/pick">Pick it myself</a></p>
+    </main>`;
+  }
   let note = "";
-  if (r.problem === "hold") note = `<p class="warn">It looks like the cube was held a different way round. Hold it with <b>yellow on top</b> and <b>green on the left</b>, then take the photos again.</p>`;
-  else if (r.problem === "unreadable" && !Object.keys(saved.fixed).length) note = `<p class="warn">I couldn't read that well. Try more light, or hold the cube a little closer — or fix the colours below.</p>`;
+  if (r.problem === "unreadable" && !Object.keys(saved.fixed).length) note = `<p class="warn">I couldn't read that well. Try more light, or hold the cube a little closer — or fix the colours below.</p>`;
   else if (r.problem === "unreadable") note = `<p class="warn">Some colours can't go together on a real cube. Check the ones with a red ring.</p>`;
   const help = editing
     ? `<p class="hint-line">Tap a sticker that's wrong to change its colour.${unsure.size ? " A red ring means I wasn't sure about that one." : ""}</p>`
@@ -209,7 +221,7 @@ export async function shareReading() {
   const saved = store.getRead();
   if (!saved) return;
   const r = currentReading();
-  const json = JSON.stringify({ app: "where-was-i", ...saved, colours: r?.fit.colours, problem: r?.problem, doubtful: r?.fit.doubtful, screen: [innerWidth, innerHeight], agent: navigator.userAgent }, null, 1);
+  const json = JSON.stringify({ app: "where-was-i", ...saved, colours: r?.fit.colours, problem: r?.problem, advice: r?.advice, doubtful: r?.fit.doubtful, screen: [innerWidth, innerHeight], agent: navigator.userAgent }, null, 1);
   // When the app comes from Dan's PC (npm run phone), send it straight there.
   const btn = document.querySelector<HTMLElement>("[data-share]");
   try {
