@@ -6,8 +6,8 @@ import { describe, expect, it } from "vitest";
 import { applyAlg, caseState, colourAt, parseAlg, reHold, solved, type State } from "../cube/sim";
 import { findStep } from "../read/stage";
 import { cases, testCubes } from "../read/testcubes";
-import { fromCube, kociembaToState, moveFromCube, stateToKociemba, toCube } from "./facelets";
-import { Follower, routeOfStep } from "./follow";
+import { fromCube, fromRaw, kociembaToState, moveFromCube, stateToKociemba, toCube } from "./facelets";
+import { Follower, OnTheWay, routeOfStep } from "./follow";
 import { FakeCube } from "./link";
 
 const SOLVED = "UUUUUUUUURRRRRRRRRFFFFFFFFFDDDDDDDDDLLLLLLLLLBBBBBBBBB";
@@ -247,4 +247,49 @@ describe("against gan-web-bluetooth's own facelet function", () => {
     expect(f.move("D", 9)).toBe("skip"); // an old one never is
   });
 
+});
+
+describe("Dan's real GAN i4 (2026-12-10): one R turn in the middle of OLL 35", () => {
+  // from "Send what the cube says" (test-photos/from-phone/2026-12-10-20-37-26): the cube's own strings, white on top
+  const before = "UUUUUUUUURRRRRRLDBFFFFFFRRDDDFDDLRBDLLLLLLDFFBBBBBBLDB"; // serial 7
+  const after = "BUUBUUBUURRRRRRLDBUFFUFFURDFDFFDLRBDDLLFLLFLLBBRBBDLDD"; // serial 8, after the cube's MOVE "L"
+  const algs = cases("oll").find((c) => c.id === "oll-35")!.algs;
+
+  it("the cube was right: its L (orange side) is Dan's R, and the string after it is exactly that turn", () => {
+    expect(moveFromCube("L")).toBe("R");
+    expect(stateToKociemba(applyAlg(kociembaToState(before), "L"))).toBe(after);
+    const f = new Follower();
+    f.facelets(before, 7);
+    expect(f.step("full")!.route).toBe("/3x3/oll/c/oll-35");
+    expect(f.move("L", 8)).toBe(true);
+    expect(f.rawString()).toBe(after);
+    // on its own, the cube after R really has a white-cross edge lifted: that's why it said "White cross"
+    expect(f.step("full")!.route).toBe("/3x3/cross");
+  });
+
+  it("partway through the card's moves, the app stays on the card", () => {
+    const w = new OnTheWay();
+    w.set("/3x3/oll/c/oll-35", fromCube(before), algs);
+    expect(w.where(fromCube(after))).toEqual({ done: 1, total: 9 });
+    // every turn of the alg, as the cube reports quarter turns (white top), stays on the card until the end
+    let raw = kociembaToState(before);
+    const quarters = parseAlg(algs[0]).flatMap((m) => {
+      const c = moveFromCube(m.face); // cube's own name for this face
+      return m.amount === 2 ? [c, c] : [m.amount === 3 ? c + "'" : c];
+    });
+    quarters.forEach((q, i) => {
+      raw = applyAlg(raw, q);
+      const there = w.where(fromRaw(raw));
+      if (i < quarters.length - 1) expect(there, `after ${i + 1} turns`).not.toBeNull();
+      else expect(there).toBeNull(); // done: on to the next step
+    });
+    const end = new Follower();
+    end.facelets(stateToKociemba(raw));
+    expect(end.step("full")!.route === "/3x3/found" || end.step("full")!.route.startsWith("/3x3/pll")).toBe(true);
+    // lining up the top first (U, U2, U') is fine too, and so is undoing the R
+    expect(w.where(applyAlg(fromCube(before), "U"))).not.toBeNull();
+    expect(w.where(applyAlg(fromCube(before), "U R"))).not.toBeNull();
+    // a turn that isn't on the way is a real change
+    expect(w.where(applyAlg(fromCube(before), "F"))).toBeNull();
+  });
 });

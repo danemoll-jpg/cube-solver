@@ -173,6 +173,8 @@ Home screen says **"Version 2.3 — smart cube"**.
    **TODO-ARCHIVE.md**. CLAUDE.md updated, version text "2.3", phone server
    restarted with the new build.
 
+Version 2.7 (2026-12-10, from Dan's two "Send what the cube says" files, GANi4_B05F, Gen4): the cube and the app were both right — his R (the cube's L) is the first turn of OLL 35 and really lifts a white-cross edge, so the step finder said "White cross" mid-alg. Now, while the cube is partway through the card's moves (after any top turns to line up), the app stays on the card and the strip says "Doing the moves (k of n)"; regression test built from the real strings. Also: the GAN i4 sends its full string about once a second, and every turn is confirmed by it.
+
 Version 2.6 (2026-12-10, after Dan: "this button isn't there"): the strip on every 3x3 page now has "Send what the cube says · More" (before, More only showed while connecting).
 
 Version 2.5 (2026-12-10, after Dan: right step on connecting (OLL 35), one turn later "White cross" and it stayed wrong): turn maths checked against the library (all 12 turns from OLL 35 match, "D" = his yellow top keeps the top step); cause not proven on the PC — likely a turn counted twice (GAN cubes can send the new string before the turn's own message) plus no fresh string after; now turns carry the cube's change number and are never applied twice, and after the cube goes still the app asks for the cube's own string and waits for it (asks twice, then uses the followed turns) before changing the step; "Send what the cube says" now includes every event, asks/answers and any disagreement. Browser check 25/25.

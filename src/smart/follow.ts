@@ -1,7 +1,7 @@
 // Following a smart cube: keeps the cube's exact state from its strings and
 // moves, and says which step it is at. The cube's state is exact, so there is
 // no "Is this your cube?" check.
-import { applyAlg, type State } from "../cube/sim";
+import { applyAlg, applyMove, parseAlg, reHold, type State } from "../cube/sim";
 import { findStep, routeFor, type Found } from "../read/stage";
 import type { Mode } from "../store";
 import { fromRaw, kociembaToState, stateToKociemba } from "./facelets";
@@ -58,5 +58,58 @@ export class Follower {
     } catch {
       return null; // e.g. a last-layer pattern no card has (can't happen on a real cube)
     }
+  }
+}
+
+// ---------- in the middle of the moves ----------
+// Dan does a card's moves one turn at a time and stops to read the next one.
+// Halfway through, the cube really is "broken" (e.g. the first R of an OLL alg
+// lifts a white-cross edge), so the step finder would say "White cross". While
+// the cube is somewhere on the way through one of the card's algs (after any
+// turns of the top to line it up), the app stays on that card instead.
+
+/** Same cube, however it's held. */
+const keyOf = (s: State) => stateToKociemba(reHold(s));
+
+/** Every cube on the way through the algs from `start` (not the start or the end), with how far along. */
+export function waypoints(start: State, algs: string[]): Map<string, { done: number; total: number }> {
+  const out = new Map<string, { done: number; total: number }>();
+  const startKey = keyOf(start);
+  for (const pre of ["", "U", "U2", "U'"]) {
+    const s0 = pre ? applyAlg(start, pre) : start;
+    if (pre) {
+      out.set(keyOf(s0), { done: 0, total: 0 }); // just lined the top up
+      if (pre === "U2") out.set(keyOf(applyAlg(start, "U'")), { done: 0, total: 0 });
+    }
+    for (const alg of algs) {
+      const moves = parseAlg(alg);
+      let s = s0;
+      moves.forEach((m, i) => {
+        // a half turn is two quarter turns, either way round
+        if (m.amount === 2 && "RLUDFB".includes(m.face)) {
+          for (const q of [m.face, m.face + "'"]) { const k = keyOf(applyAlg(s, q)); if (!out.has(k)) out.set(k, { done: i, total: moves.length }); }
+        }
+        s = applyMove(s, m);
+        if (i < moves.length - 1) { const k = keyOf(s); if (!out.has(k)) out.set(k, { done: i + 1, total: moves.length }); }
+      });
+    }
+  }
+  out.delete(startKey);
+  return out;
+}
+
+/** A card being followed: where it started and its moves. */
+export class OnTheWay {
+  private points: Map<string, { done: number; total: number }> | null = null;
+  route: string | null = null;
+  /** Remember the card now on screen (its cube when it was shown, and its algs). */
+  set(route: string, start: State, algs: string[]) {
+    this.route = route;
+    this.points = algs.length ? waypoints(start, algs) : null;
+  }
+  clear() { this.route = null; this.points = null; }
+  /** How far along, if this cube is partway through the card's moves. */
+  where(now: State): { done: number; total: number } | null {
+    return this.points?.get(keyOf(now)) ?? null;
   }
 }

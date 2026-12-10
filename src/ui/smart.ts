@@ -4,7 +4,8 @@
 // Works in Chrome on Android and on a PC (not on the iPad: no Web Bluetooth).
 // The fake cube (URL ?fakecube) stands in for a real one in tests.
 import { stateToKociemba } from "../smart/facelets";
-import { Follower } from "../smart/follow";
+import { cube3 } from "../data/cube3";
+import { Follower, OnTheWay } from "../smart/follow";
 import { canBluetooth, connectGan, FakeCube, type CubeLink, type LinkEvents } from "../smart/link";
 import * as store from "../store";
 import { noteFor } from "./scanflow";
@@ -48,6 +49,15 @@ interface Said {
 const newSaid = (): Said => ({ first: null, last: null, strings: 0, moves: [], events: [], asks: 0, noReply: 0, mismatches: [] });
 let said: Said = newSaid();
 const logEvent = (e: Said["events"][number]) => { said.events.push(e); if (said.events.length > 150) said.events.shift(); };
+/** The card on screen and the cubes on the way through its moves. */
+const onWay = new OnTheWay();
+/** Partway through the card's moves: how far. */
+let progress: { done: number; total: number } | null = null;
+/** The algs of a card route like /3x3/oll/c/oll-35 (none for other screens). */
+function algsFor(route: string): string[] {
+  const m = /^\/3x3\/([^/]+)\/c\/([^/]+)$/.exec(route);
+  return m ? cube3.stages.find((st) => st.id === m[1])?.cases?.find((c) => c.id === m[2])?.algs ?? [] : [];
+}
 /** Asked the cube for its string after it went still, waiting for the answer. */
 let asked = 0;
 let lastMoveAt = 0;
@@ -75,6 +85,8 @@ export function connect() {
   model = "";
   said = newSaid();
   asked = 0;
+  onWay.clear();
+  progress = null;
   const mine = ++gen;
   const live = () => mine === gen && link !== null;
   const on: LinkEvents = {
@@ -258,9 +270,17 @@ function settle() {
   asked = 0;
   const r = follower.step(store.getMode("3x3"));
   if (!r) return;
+  // partway through the card's moves (e.g. the first R of an OLL alg lifts a cross edge): stay on the card
+  if (lastRoute && r.route !== lastRoute && onWay.route === lastRoute) {
+    const w = onWay.where(r.cube);
+    logEvent({ at: Date.now(), type: w ? `ON-THE-WAY ${w.done}/${w.total}` : `STEP ${r.route}` });
+    if (w) { progress = w; return refreshBar(); }
+  }
+  progress = null;
   store.setFound({ route: r.route, ...noteFor(r.found, r.cube, "cube"), at: Date.now() });
   const here = location.hash.replace(/^#/, "");
   if (r.route !== lastRoute || here === "/3x3/smart") {
+    if (r.route !== lastRoute) onWay.set(r.route, r.cube, algsFor(r.route));
     lastRoute = r.route;
     if (here !== r.route) { location.hash = "#" + r.route; return; }
   }
@@ -273,7 +293,7 @@ function settle() {
 
 export function togglePause() {
   paused = !paused;
-  if (!paused && pending) { pending = false; lastRoute = null; settle(); }
+  if (!paused && pending) { pending = false; settle(); }
   refreshBar();
 }
 
@@ -334,7 +354,7 @@ function bar_(): string {
   if (status === "off") return `<span id="smartbar" hidden></span>`;
   let inner: string;
   if (status === "on")
-    inner = `🔗 <b>${cubeName()}</b>${batteryText()} · ${paused ? (pending ? "Paused — your cube has moved on" : "Paused") : "Following your turns"}
+    inner = `🔗 <b>${cubeName()}</b>${batteryText()} · ${paused ? (pending ? "Paused — your cube has moved on" : "Paused") : progress ? (progress.total ? `Doing the moves (${progress.done} of ${progress.total})` : "Top lined up — now do the moves") : "Following your turns"}
       <button type="button" class="chip small" data-smart-pause aria-pressed="${paused}">${paused ? "Follow again" : "Pause following"}</button>
       ${resetOffer()}
       <span class="strip-links"><button type="button" class="linkish" data-smart-send>Send what the cube says</button> · <a href="#/3x3/smart">More</a></span>`;

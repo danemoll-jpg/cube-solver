@@ -170,7 +170,17 @@ await play(p6, "D"); // Dan turns the yellow top once
 await p6.waitForTimeout(1500);
 results.stringFirstTopTurnStays = (await hash(p6)) === expectOll;
 await play(p6, "D'");
-await play(p6, doAlg);
+await p6.waitForTimeout(1200);
+// Dan's real case: the first turn of the alg, then a pause to read the next one: stay on the card
+const firstTwo = doAlg.split(" ").slice(0, 2);
+await play(p6, firstTwo[0]);
+await p6.waitForTimeout(2000);
+results.midAlgPauseStays = (await hash(p6)) === expectOll && (await bar(p6)).includes("Doing the moves (1 of");
+await p6.screenshot({ path: `${out}/12-mid-alg.png` });
+await play(p6, firstTwo[1]);
+await p6.waitForTimeout(2000);
+results.midAlgPauseStays2 = (await hash(p6)) === expectOll && (await bar(p6)).includes("Doing the moves (2 of");
+await play(p6, doAlg.split(" ").slice(2).join(" "));
 h = await waitHash(p6, (x) => x !== expectOll, 5000);
 results.stringFirstFollows = h.startsWith("#/3x3/pll") || h === "#/3x3/found" ? true : h;
 // a cube that doesn't answer when asked: after two tries it goes with the followed turns
