@@ -173,6 +173,8 @@ Home screen says **"Version 2.3 — smart cube"**.
    **TODO-ARCHIVE.md**. CLAUDE.md updated, version text "2.3", phone server
    restarted with the new build.
 
+Fix (2026-12-10, after Dan: "Link is not working for my android"): the setup page at :5080 linked to the Tailscale address (100.x); it now links to the address it was opened on (home Wi-Fi 10.0.0.224 first in the console too).
+
 Known limits: only the fake cube has been tested; which GAN model Dan has is
 unknown (Gen2/3/4 are supported by the library; older GAN 356i "v1" cubes
 are not); the code question may be needed in Chrome without the flag; the

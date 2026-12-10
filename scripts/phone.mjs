@@ -25,6 +25,10 @@ const ips = local ? ["127.0.0.1"] : Object.values(networkInterfaces()).flat()
   .filter((i) => i && i.family === "IPv4" && !i.internal && !i.address.startsWith("169.254."))
   .map((i) => i.address);
 if (!ips.length) { console.error("No Wi-Fi/LAN address found. Is the PC on the network?"); process.exit(1); }
+// Home network addresses (10.x, 192.168.x, 172.16–31.x) first; others (e.g. Tailscale 100.x) after.
+// Only for what's shown: the certificate keeps the order in ips, so it isn't remade.
+const homeNet = (ip) => /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(ip);
+const shown = [...ips].sort((a, b) => Number(homeNet(b)) - Number(homeNet(a)));
 
 const { pki, md } = forge;
 function newCert(subject, issuer, signKey, pub, days, ext) {
@@ -117,8 +121,10 @@ const server = await preview({
 
 // 4. Plain-HTTP help page that hands out the CA certificate
 const caPem = readFileSync(file("ca.crt"));
-const appUrl = `https://${ips[0]}:${HTTPS_PORT}/`;
 createServer((req, res) => {
+  // link to the app on the same address the setup page was opened on (home Wi-Fi or Tailscale)
+  const asked = String(req.headers.host ?? "").replace(/:\d+$/, "");
+  const appUrl = `https://${ips.includes(asked) ? asked : shown[0]}:${HTTPS_PORT}/`;
   if (req.url?.startsWith("/where-was-i-ca.crt")) {
     res.writeHead(200, { "Content-Type": "application/x-x509-ca-cert", "Content-Disposition": "attachment; filename=where-was-i-ca.crt" });
     return res.end(caPem);
@@ -135,7 +141,7 @@ createServer((req, res) => {
 }).listen(HELP_PORT, host);
 
 console.log(`\nWhere Was I is running (stop with Ctrl+C).\n`);
-for (const ip of ips) console.log(`  App:   https://${ip}:${HTTPS_PORT}/`);
-console.log(`  Setup: http://${ips[0]}:${HELP_PORT}/   ← open this first on the phone/iPad\n`);
-if (!local) qrcode.generate(`http://${ips[0]}:${HELP_PORT}/`, { small: true });
+for (const ip of shown) console.log(`  App:   https://${ip}:${HTTPS_PORT}/`);
+console.log(`  Setup: http://${shown[0]}:${HELP_PORT}/   ← open this first on the phone/iPad\n`);
+if (!local) qrcode.generate(`http://${shown[0]}:${HELP_PORT}/`, { small: true });
 process.on("SIGINT", () => { server.httpServer.close(); process.exit(0); });
