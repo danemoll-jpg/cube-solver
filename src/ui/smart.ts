@@ -294,7 +294,7 @@ export async function sendCube() {
   const btn = document.querySelector<HTMLElement>("[data-smart-send]");
   try {
     const res = await fetch("/save-reading", { method: "POST", headers: { "Content-Type": "application/json" }, body: json });
-    if (res.ok) { if (btn) btn.textContent = "Sent to your PC ✓"; return; }
+    if (res.ok) { if (btn) btn.textContent = "Sent ✓"; return; }
   } catch { /* not served from the PC: download it instead */ }
   const a = document.createElement("a");
   a.href = URL.createObjectURL(new Blob([json], { type: "application/json" }));
@@ -336,7 +336,8 @@ function bar_(): string {
   if (status === "on")
     inner = `🔗 <b>${cubeName()}</b>${batteryText()} · ${paused ? (pending ? "Paused — your cube has moved on" : "Paused") : "Following your turns"}
       <button type="button" class="chip small" data-smart-pause aria-pressed="${paused}">${paused ? "Follow again" : "Pause following"}</button>
-      ${resetOffer()}`;
+      ${resetOffer()}
+      <span class="strip-links"><button type="button" class="linkish" data-smart-send>Send what the cube says</button> · <a href="#/3x3/smart">More</a></span>`;
   else if (status === "lost") inner = `The smart cube disconnected. <button type="button" class="chip small" data-smart-connect>Connect again</button>`;
   else if (status === "error") inner = `${esc(error)} <a href="#/3x3/smart">More</a>`;
   else inner = `🔗 Connecting to the smart cube… <a href="#/3x3/smart">More</a>`;

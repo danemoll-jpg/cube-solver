@@ -128,3 +128,5 @@ main.smart .btn.big { margin: 10px 0; }
 .smartbar .reset-line .chip { margin: 6px 0 0; display: block; background: #fff4e5; border-color: #f5c26b; color: #6b4300; }
 .smartbar .reset-line.quiet { font-weight: 400; }
 .smartbar .reset-line.quiet .chip { background: var(--card); border-color: var(--line); color: var(--ink); display: inline-block; }
+.smartbar .strip-links { flex-basis: 100%; font-size: 13px; color: var(--muted); }
+.smartbar .strip-links a, .smartbar .strip-links .linkish { color: var(--accent); text-decoration: underline; }

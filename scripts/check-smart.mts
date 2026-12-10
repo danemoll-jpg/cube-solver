@@ -131,13 +131,14 @@ results.solvedScreen = h === "#/3x3/found" && ((await p4.locator("main").textCon
 let posted: Record<string, unknown> | null = null;
 await p4.route("**/save-reading", async (r) => { posted = JSON.parse(r.request().postData() ?? "null"); await r.fulfill({ status: 200, body: '{"ok":true}' }); });
 await play(p4, "R U");
-await p4.waitForTimeout(1200);
-await p4.evaluate(() => { location.hash = "#/3x3/smart"; });
-await p4.click("[data-smart-send]");
+await p4.waitForTimeout(2500);
+results.stripHasSendAndMore = await p4.locator("#smartbar [data-smart-send]").isVisible() && await p4.locator('#smartbar a[href="#/3x3/smart"]').isVisible();
+await p4.screenshot({ path: `${out}/9a-strip.png` });
+await p4.click("#smartbar [data-smart-send]");
 await p4.waitForTimeout(800);
 const pp = posted as Record<string, unknown> | null;
 results.sendCubeSays = !!pp && pp.kind === "smart-cube" && typeof pp.facelets === "string" && pp.protocol === "fake" && pp.model === "Fake cube"
-  && Array.isArray(pp.lastMoves) && (pp.lastMoves as unknown[]).length === 2 && ((await p4.locator("[data-smart-send]").textContent()) ?? "").includes("Sent");
+  && Array.isArray(pp.lastMoves) && (pp.lastMoves as unknown[]).length === 2 && ((await p4.locator("[data-smart-send]").textContent()) ?? "").includes("Sent ✓");
 await p4.screenshot({ path: `${out}/9-send.png`, fullPage: true });
 
 // 10. a cube that has lost track (says scrambled): the reset offer is in plain sight, and works
