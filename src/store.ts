@@ -83,3 +83,7 @@ export const getReadSq = (pid: string) => { const r = get<SavedRead2 | null>(`re
 export const setReadSq = (pid: string, r: SavedRead2 | null) => set(`read.${pid}`, r);
 export const getRead2 = () => getReadSq("2x2");
 export const setRead2 = (r: SavedRead2 | null) => setReadSq("2x2", r);
+
+/** Big cube whose "solve it like a 3x3" Dan is on (the 3x3 pages then also show its parity pictures). */
+export const getBigFrom = () => get<string | null>("bigFrom", null);
+export const setBigFrom = (pid: string | null) => set("bigFrom", pid);

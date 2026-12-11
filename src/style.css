@@ -149,3 +149,7 @@ main.smart .btn.big { margin: 10px 0; }
 .live-pics svg.net { max-width: 100%; height: auto; }
 .tips-box { margin-top: 14px; background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 8px 12px; }
 .tips-box summary { font-weight: 600; cursor: pointer; }
+
+/* parity extras on the 3x3 pages (v3.4) */
+.extra-h { font-size: 1.05rem; margin: 1.4rem 0 .6rem; }
+.none-match { color: var(--muted, #6b7280); font-size: .95rem; margin: 1rem 0; }

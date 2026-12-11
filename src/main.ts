@@ -25,7 +25,7 @@ const SQUARE = new Set(["2x2", "4x4"]);
 
 registerSW({ immediate: true });
 /** Shown on the home screen; bump it with every build Dan should check. */
-const VERSION = "3.3";
+const VERSION = "3.4";
 
 const app = document.getElementById("app")!;
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
@@ -119,7 +119,7 @@ function home() {
   ).join("");
   const later = LATER.map((l) => `<div class="tile off" aria-disabled="true">${laterIcon(l.icon)}<span>${esc(l.name)}</span><small>later</small></div>`).join("");
   return `${header("Where was I?")}
-    <main><p class="lead">Which puzzle are you solving?</p><div class="tiles">${puzzles}${later}</div><p class="version">Version ${VERSION} — 4x4 scan</p></main>`;
+    <main><p class="lead">Which puzzle are you solving?</p><div class="tiles">${puzzles}${later}</div><p class="version">Version ${VERSION} — 4x4 parity on the 3x3 pages</p></main>`;
 }
 
 function laterIcon(kind: string) {
@@ -161,9 +161,33 @@ function stageScreen(p: Puzzle, st: Stage) {
       : st.grouping === "pll-headlights"
         ? "Look at the two top corners on each side. Are they the same colour?"
         : "Look at the top. What shape do the yellow edges make?";
-    return `${header(st.title, listRoute(p), route)}<main>${pinnedBanner(route)}<p class="lead">${esc(q)}</p><div class="rows">${rows}</div></main>`;
+    return `${header(st.title, listRoute(p), route)}<main>${pinnedBanner(route)}<p class="lead">${esc(q)}</p><div class="rows">${rows}</div>${parityExtras(p, st)}</main>`;
   }
   return caseGrid(p, st, st.cases, route, listRoute(p));
+}
+
+/**
+ * On the 3x3's yellow-top (OLL) and match-the-sides (PLL) pages: the big
+ * cube's parity cases, when Dan came from a big cube's "solve it like a
+ * 3x3"; otherwise a small "none of these match?" line. Dan, 2026-12-11: on
+ * his 4x4, "Match the sides" had nothing for two edges swapped.
+ */
+function parityExtras(p: Puzzle, st: Stage): string {
+  if (p.id !== "3x3") return "";
+  const kind = st.id.startsWith("oll") ? "oll" : st.id.startsWith("pll") ? "pll" : null;
+  if (!kind) return "";
+  const from = store.getBigFrom();
+  const big = from ? findPuzzle(from) : undefined;
+  if (!big) {
+    return `<p class="none-match">None of these match? On a 3x3 every case is here: turn the top a bit more and look again. <a href="#/4x4/parity">Solving a 4x4? Its parity pictures are here.</a></p>`;
+  }
+  const even = big.size % 2 === 0;
+  const pst = even ? big.stages.find((s) => s.id === "parity")! : big.stages.find((s) => s.id === "edges")!;
+  const cases = (pst.cases ?? []).filter((c) => (even ? c.id.startsWith(`${kind}-parity`) : kind === "oll" && c.id.startsWith("l2e-parity")));
+  const bar = `<p class="none-match">Solving your ${esc(big.name)}. <button type="button" class="linkish" data-notbig>I'm on a 3x3</button></p>`;
+  if (!cases.length) return bar;
+  const tiles = cases.map((c) => `<a class="case" href="#/${big.id}/${pst.id}/c/${c.id}">${casePic(big, pst, c, 104)}<small>${esc(c.label)}</small></a>`).join("");
+  return `<h2 class="extra-h">None of these? On a ${esc(big.name.replace(/ cube$/, ""))} it can also be one of these (parity):</h2><div class="cases">${tiles}</div>${bar}`;
 }
 
 function caseGrid(p: Puzzle, st: Stage, cases: AlgCase[], route: string, back: string) {
@@ -172,7 +196,7 @@ function caseGrid(p: Puzzle, st: Stage, cases: AlgCase[], route: string, back: s
     .map((c) => `<a class="case" href="#/${p.id}/${st.id}/c/${c.id}">${casePic(p, st, c, 104)}<small>${esc(c.label)}</small></a>`)
     .join("");
   const tips = st.tips && cases === st.cases ? `<details class="tips-box"><summary>Tips</summary><ul class="tips">${st.tips.map((t) => `<li>${esc(t)}</li>`).join("")}</ul></details>` : "";
-  return `${header(st.title, back, route)}<main>${pinnedBanner(route)}<p class="lead">${esc(turn)}</p><div class="cases">${tiles}</div>${tips}</main>`;
+  return `${header(st.title, back, route)}<main>${pinnedBanner(route)}<p class="lead">${esc(turn)}</p><div class="cases">${tiles}</div>${parityExtras(p, st)}${tips}</main>`;
 }
 
 function card(p: Puzzle, st: Stage, c: AlgCase | null) {
@@ -223,6 +247,8 @@ function render() {
   if (!scan) flow.stopLoop();
   if (!scan2) flow2.stopLoop2();
   if (!scan && !scan2) stopCamera();
+  if (p && p.size > 3) store.setBigFrom(p.id);
+  else if (!p || p.id === "2x2") store.setBigFrom(null);
   let html: string;
   if (!p) html = home();
   else if (p.id === "3x3" && !sid) html = flow.readStart(header, isoSvg(solved(), 3, "full", "top", 120), smart.startButton());
@@ -286,6 +312,7 @@ app.addEventListener("click", (e) => {
     return;
   }
   if (t.closest("[data-capture]")) { flow.captureNow(); return; }
+  if (t.closest("[data-notbig]")) { store.setBigFrom(null); keepScroll = true; render(); return; }
   if (t.closest("[data-capture2]")) { flow2.captureNow2(); return; }
   const sticker2 = t.closest<SVGElement>("[data-sticker2]");
   if (sticker2 && document.querySelector("main.check")) { flow2.onSticker2(+sticker2.dataset.sticker2!); keepScroll = true; render(); return; }

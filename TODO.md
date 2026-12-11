@@ -16,6 +16,14 @@ Dan: "ok next". Method: **reduction** (centres → pair the edges → solve as a
 5. [x] Camera scan for the 4x4 (Round 6b, v3.3; Dan: "i do it the first way but interested in yau" — reduction confirmed; 2x2 scan: Dan tested on his real cube before 2026-12-11, OK). Same screens as the 2x2 (`src/ui/scanflow2.ts`, now for both), 16 dots, sides by order. `src/read/facesN.ts` fits 8 corners, 24 edge halves (each can sit only one way round in a place) and 24 middles; `src/read/stageN.ts` says middles / pair edges / OLL parity / PLL parity, or the 3x3 step (same finder as the 3x3). Fake scans (`src/read/scanN.test.ts`, 31 cubes each): normal 100% right; dim 39% right + 58% right with red rings; glare 94% + 3% ringed, 1 wrong but ringed; off the guide 90% + 10% "scan again"; 0 confidently wrong anywhere; empty table never captured. Browser check with a fake camera: OLL parity found. A shiny yellow that reads white is never trusted on the 4x4 (its middles can't catch it). 5x5+ scan: not built — the grid takes any size, but the piece-fitting and step finder are 4x4-only for now.
 6. [x] Tests, big cubes on the home screen, version 3.2, notes, pushed to main (Pages).
 
+### Round 6c (v3.4, 2026-12-11) — parity on the 3x3 pages
+Dan, on his 4x4 at "Match the sides": "This misses my scenario… Corners are correct", then "Blue corners green center, red corners orange center, green corners red centers, orange corners blue center" (all four edges wrong, criss-cross: a PLL parity case).
+- [x] After "Solve it like a 3x3" on a big cube, the 3x3 yellow-top and match-the-sides pages also show that cube's parity pictures ("None of these? On a 4x4…"), with "I'm on a 3x3" to hide them. On a plain 3x3: a small "None of these match?" line with a link to the 4x4 parity pictures.
+- [x] 4x4 PLL parity: every way the top edges can be wrong with corners done (up to turning the whole cube): across, next to each other, criss-cross (Dan's), one step round (both ways). Each = PLL parity + a 3x3 U-perm (or two). Checked sticker by sticker; Dan's exact case is a test.
+- [x] Parity tip: "If no picture matches: put two wrong edges at the front and back, do PLL parity, then look again."
+- [x] Named chunks "PLL parity", "OLL parity", "Ua-perm".
+- Not done: the 4x4 camera scan still sends every PLL parity case to the "across" card (the rule above still works from there).
+
 ### For Dan to check (Round 6)
 1. Home screen (Version 3.2): 4x4, 5x5, 6x6, 7x7 tiles. Open the 4x4: do the four pictures (middles, edges, 3x3 stage, parity) make sense?
 2. OLL parity and PLL parity cards: does the picture look like what you see when parity happens? Are these the algs you use?

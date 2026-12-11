@@ -13,6 +13,8 @@ import type { AlgCase, Puzzle, Stage } from "./types";
 const flip = (k: number) => `${k}R2 B2 U2 ${k}L U2 ${k}R' U2 ${k}R U2 F2 ${k}R F2 ${k}L' B2 ${k}R2`;
 /** Swaps the front-top and back-top edges at depth k (even cubes): pure, checked on 4x4 (k=2) and 6x6 (k=3). */
 const swap = (k: number) => `${k}R2 U2 ${k}R2 ${k}Uw2 ${k}R2 ${k}Uw2 U2`;
+/** Back and right edges swapped: PLL parity, then a U-perm turns it into front↔right. Checked in big.test.ts. */
+const swapNext = (k: number) => `${swap(k)} U R U' R U R U R U' R' U' R2 U'`;
 
 function centres(): Stage {
   return {
@@ -90,17 +92,46 @@ function solve3(): Stage {
 function parity(N: number): Stage {
   const cases: AlgCase[] = [
     {
-      id: "oll-parity", label: "Parity · OLL parity",
+      id: "oll-parity", label: "OLL parity · One edge flipped",
       hint: "Yellow top: one edge looks flipped — an odd number of yellow edges up, and no 3x3 shape matches. Hold that edge at the front.",
       algs: N === 4 ? [flip(2), "Rw U2 x Rw U2 Rw U2 Rw' U2 Lw U2 Rw' U2 Rw U2 Rw' U2 Rw'"] : [flip(2)],
     },
   ];
   if (N === 6) cases.push({ id: "oll-parity-inner", label: "Parity · OLL parity (inner halves)", hint: "As OLL parity, but it's the two halves next to the middle of the edge that are flipped. Hold it at the front.", algs: [flip(3)] });
+  const k = N === 4 ? 2 : 3;
   cases.push({
-    id: "pll-parity", label: "Parity · PLL parity",
-    hint: "Top all yellow, but two edges need to swap (often front and back) and no 3x3 move set fixes it. Hold them at the front and back.",
-    algs: N === 4 ? [swap(2)] : [swap(3)],
+      id: "pll-parity", label: "PLL parity · Two edges swapped across",
+      hint: "Corners done, but the front and back edges need to swap: none of the 3x3 pictures match. Hold them at the front and back. No picture matches at all? Put two wrong edges at the front and back, do this, then look again.",
+      algs: [swap(k)],
   });
+  // (4x4 only: on the 6x6 the parity moves swap only the inner halves, and a
+  // U-perm would move the outer ones too.) Every way the four top edges can
+  // be wrong with the corners done, each fixed by PLL parity then a 3x3 step;
+  // all checked sticker by sticker in big.test.ts. Dan's own case
+  // (2026-12-11) is the criss-cross one.
+  const Ua = "R U' R U R U R U' R' U' R2";
+  if (N === 4) cases.push(
+    {
+      id: "pll-parity-next", label: "PLL parity · Two edges swapped next to each other",
+      hint: "Corners done, two edges side by side need to swap. Hold it like the picture. 1. PLL parity. 2. Then a U-perm (all in the moves below).",
+      algs: [swapNext(k)],
+    },
+    {
+      id: "pll-parity-cross", label: "PLL parity · Four edges criss-cross",
+      hint: "Corners done, but all four edges are wrong: two go across, two go to the side (e.g. green edge on the blue side, red edge on the green side). Hold it like the picture. 1. PLL parity. 2. Then a U-perm (all in the moves below).",
+      algs: [`${k}R2 U2 ${k}R2 ${k}Uw2 ${k}R2 ${k}Uw2 ${Ua} U2`], // (parity's last U2 and the next U2 cancel)
+    },
+    {
+      id: "pll-parity-round", label: "PLL parity · Four edges one step round",
+      hint: "Corners done, but every edge is one side round from its place. Hold it like the picture. 1. PLL parity. 2. Then two U-perms (a Z-perm; all in the moves below).",
+      algs: [`${swap(k)} ${Ua} U' ${Ua} U`],
+    },
+    {
+      id: "pll-parity-round-back", label: "PLL parity · Four edges one step round (other way)",
+      hint: "As the one before, but the edges went round the other way. Hold it like the picture. 1. PLL parity. 2. Then two U-perms.",
+      algs: [`${swap(k)} U ${Ua} U' ${Ua}`],
+    },
+  );
   return {
     id: "parity",
     label: "Parity",
@@ -113,7 +144,11 @@ function parity(N: number): Stage {
     caseMask: "full",
     ask: "Look at the top. Which of these is it like? Tap it.",
     cases,
-    tips: N === 6 ? ["The 6x6 can also have PLL parity on the outer halves of the edges; that one isn't in the app yet."] : undefined,
+    tips: [
+      "If no picture matches: put two wrong edges at the front and back, do PLL parity, then look again (the 3x3 pictures will match then).",
+      "One yellow edge flipped on top = OLL parity. Corners done but edges wrong in a way no 3x3 picture shows = PLL parity.",
+      ...(N === 6 ? ["The 6x6 can also have PLL parity on the outer halves of the edges; that one isn't in the app yet."] : []),
+    ],
   };
 }
 

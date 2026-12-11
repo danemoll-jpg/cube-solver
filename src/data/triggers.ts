@@ -20,6 +20,11 @@ export const TRIGGERS: Trigger[] = [
   { name: "Left sledgehammer", moves: "L F' L' F" },
   { name: "Left Sune", moves: "L' U' L U' L' U2 L" },
   { name: "Left Anti-Sune", moves: "L' U2 L U L' U L" },
+  // whole 3x3 PLLs used inside the 4x4's parity cards, and the parity moves themselves
+  { name: "Ua-perm", moves: "R U' R U R U R U' R' U' R2" },
+  { name: "PLL parity", moves: "2R2 U2 2R2 2Uw2 2R2 2Uw2 U2" },
+  { name: "PLL parity", moves: "2R2 U2 2R2 2Uw2 2R2 2Uw2" }, // when the next U2 cancels its last one
+  { name: "OLL parity", moves: "2R2 B2 U2 2L U2 2R' U2 2R U2 F2 2R F2 2L' B2 2R2" },
   // NOT SURE these are standard names (used by some tutorials, not all):
   { name: "Fat sexy move", moves: "r U R' U'" }, // also called "wide sexy"
   { name: "Fat sledgehammer", moves: "r' F R F'" }, // name unsure

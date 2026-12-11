@@ -2,7 +2,7 @@
 // big-cube alg does what its card says (checked sticker by sticker).
 import { describe, expect, it } from "vitest";
 import { applyAlg, solved } from "../cube/sim";
-import { applyAlgN, caseStateN, changedN, coloursN, kindN, parseAlgN, solvedN } from "../cube/simN";
+import { applyAlgN, caseStateN, changedN, coloursN, FACE_N, faceOfN, kindN, parseAlgN, solvedN } from "../cube/simN";
 import { bigCube } from "./big";
 
 const cubes = ([4, 5, 6, 7] as const).map(bigCube);
@@ -51,6 +51,23 @@ describe("big-cube algs do what the cards say", () => {
       expect(moved, `${p.id} ${c.id}: ${a}`).toEqual([]);
     }
   });
+  it("Dan's 4x4 case (2026-12-11): green edge on the blue side, red on green, orange on red, blue on orange — fixed by the criss-cross card", () => {
+    const c = stage(4, "parity")!.cases!.find((x) => x.id === "pll-parity-cross")!;
+    const s = caseStateN(c.algs[0], 4);
+    const sideEdge = (n: string) => { const k = s.filter((t) => t.n.join() === n && t.pos[1] === 3 && kindN(t.pos, 4) === "edge").map((t) => faceOfN(t.homeN)); expect(k[0]).toBe(k[1]); return k[0]; };
+    // the app's sides: F green, R orange, B blue, L red
+    expect([FACE_N.F, FACE_N.R, FACE_N.B, FACE_N.L].map((n) => sideEdge(n.join()))).toEqual(["L", "B", "F", "R"]);
+    for (const x of changedN(s, 4)) { expect(kindN(x.pos, 4)).toBe("edge"); expect(x.pos[1]).toBe(3); }
+    expect(changedN(applyAlgN(s, c.algs[0], 4), 4)).toEqual([]);
+  });
+  it("the 4x4's PLL parity cards cover every way the top edges can be wrong with the corners done", () => {
+    const looks = new Set(stage(4, "parity")!.cases!.filter((c) => c.id.startsWith("pll-parity")).map((c) => {
+      const s = caseStateN(c.algs[0], 4);
+      return [FACE_N.F, FACE_N.R, FACE_N.B, FACE_N.L].map((n) => faceOfN(s.find((t) => t.n.join() === n.join() && t.pos[1] === 3 && kindN(t.pos, 4) === "edge")!.homeN)).join("");
+    }));
+    // up to turning the whole cube: across, next to each other, criss-cross, one step round (both ways)
+    expect(looks.size).toBe(5);
+  });
   it("parity algs: the first one only changes the one or two top edges; others keep the first two layers", () => {
     for (const p of cubes) {
       const parityCases = [...(stage(p.size, "parity")?.cases ?? []), ...stage(p.size, "edges")!.cases!.filter((c) => c.id.includes("parity"))];
@@ -60,7 +77,9 @@ describe("big-cube algs do what the cards say", () => {
         c.algs.forEach((a, i) => {
           const ch = changedN(applyAlgN(solvedN(p.size), a, p.size), p.size);
           if (i === 0) {
-            expect(ch.length, `${p.id} ${c.id}`).toBe(4);
+            // flips and swaps: 4 stickers; the 4x4's three- and four-edge PLL parity cases: up to 8
+            if (c.id.startsWith("pll-parity-")) expect(ch.length, `${p.id} ${c.id}`).toBeGreaterThanOrEqual(4);
+            else expect(ch.length, `${p.id} ${c.id}`).toBe(4);
             for (const x of ch) { expect(kindN(x.pos, p.size)).toBe("edge"); expect(x.pos[1]).toBe(p.size - 1); }
           } else for (const x of ch) expect(x.pos[1], `${p.id} ${c.id} alt ${i}`).toBe(p.size - 1);
         });
