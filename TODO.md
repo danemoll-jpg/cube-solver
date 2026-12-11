@@ -7,6 +7,8 @@ step and its algorithm(s)** for *his* method. Not a full solver.
 
 
 
+**v4.0 (2026-12-11): Dan only owns the 3- and 5-layer pyraminx** (the 3–7 list was his megaminx family). The 4-, 6- and 7-layer are built but hidden — Dan doesn't own these (`HIDDEN` in `src/data/index.ts`; code, tests and links kept).
+
 ## Round 8 — bigger pyraminxes, one at a time (4 → 5 → 6 → 7 layers; versions 3.6 →)
 Each one its own version, pushed to main. Method: our own, made only of moves that touch just one step's pieces ("commutators", found with `scripts/pyra-search.ts`, all checked in `src/data/pyraN.test.ts`); order after Dan's 5-layer videos where possible.
 1. [x] 4 layers (v3.6, `src/data/pyraN.ts`): tips (1U), middles (1-2U), centres (3U / 3U', two pairs 3U 3L'), inner edges (two 3-cycles + a 2-flip, 15 moves), outer edges (4-move 3-cycles, e.g. 2U 3L 2U' 3L'). Animation: cubing.js puzzle-geometry with our layer cuts; its move names (1U, 2U, 1-2U) are the same as ours and were checked against our simulator. Every case is reachable (checked: the inner-edge moves reach all 11 520 inner-edge states).
