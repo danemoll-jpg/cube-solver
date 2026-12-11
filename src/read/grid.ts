@@ -70,16 +70,20 @@ export function scoreGrid(img: Img, g: Grid, nominal: Grid): GridRead {
   }
   // the border: just outside the face should differ from just inside
   let edge = 0;
+  const sides = [0, 0, 0, 0];
   const e = h - 0.5; // middle of the outer cells
   for (let k = 0; k < n; k++) {
     const m = k - e;
-    for (const [u, v, du, dv] of [[m, -e, 0, -1], [m, e, 0, 1], [-e, m, -1, 0], [e, m, 1, 0]] as const) {
+    ([[m, -e, 0, -1], [m, e, 0, 1], [-e, m, -1, 0], [e, m, 1, 0]] as const).forEach(([u, v, du, dv], si) => {
       const inside = pixel(img, ...at(g, u + du * 0.3, v + dv * 0.3));
       const outside = pixel(img, ...at(g, u + du * 0.85, v + dv * 0.85));
-      edge += Math.min(1, diff(inside, outside) / 0.35);
-    }
+      const d = Math.min(1, diff(inside, outside) / 0.35);
+      edge += d; sides[si] += d / n;
+    });
   }
   s += (1 - edge / (4 * n)) * 2.5;
+  // 6x6/7x7 (Round 13): a grid one row off still has three good sides; every side must show the face's edge
+  if (n >= 6) s += (1 - Math.min(...sides)) * 2;
   // stay near the guide
   s += 0.6 * (Math.abs(Math.log(g.size / nominal.size)) + (Math.abs(g.cx - nominal.cx) + Math.abs(g.cy - nominal.cy)) / nominal.size + Math.abs(g.rot) / 0.4);
   return { grid: g, cells, score: s };
@@ -96,6 +100,8 @@ export function findGrid(img: Img, prev?: Grid, n = 3): GridRead {
       for (const dy of [-0.22, -0.11, 0, 0.11, 0.22])
         for (const rot of [-0.15, 0, 0.15]) tryG({ ...nom, cx: nom.cx + dx * D, cy: nom.cy + dy * D, size: nom.size * ds, rot });
   if (prev) tryG(prev);
+  // 6x6/7x7 (Round 13): small stickers make the score bumpy; polish the best few starts, one thing at a time
+  if (n >= 6) return polishFew(img, nom, coarseOf(img, nom, prev), D);
   // refine: shrink the steps around the best
   let step = { s: 0.05, x: 0.05 * D, r: 0.07 };
   for (let round = 0; round < 3; round++) {
@@ -116,6 +122,41 @@ export function findGrid(img: Img, prev?: Grid, n = 3): GridRead {
  * table ~2.5 and up.
  */
 export const MAX_GRID_SCORE = 2.0;
+
+function coarseOf(img: Img, nom: Grid, prev?: Grid): GridRead[] {
+  const D = nom.size, out: GridRead[] = [];
+  for (const ds of [0.78, 0.89, 1, 1.12, 1.25])
+    for (const dx of [-0.22, -0.11, 0, 0.11, 0.22])
+      for (const dy of [-0.22, -0.11, 0, 0.11, 0.22])
+        for (const rot of [-0.15, 0, 0.15]) out.push(scoreGrid(img, { ...nom, cx: nom.cx + dx * D, cy: nom.cy + dy * D, size: nom.size * ds, rot }, nom));
+  if (prev) out.push(scoreGrid(img, prev, nom));
+  return out.sort((x, y) => x.score - y.score);
+}
+function polishFew(img: Img, nom: Grid, coarse: GridRead[], D: number): GridRead {
+  let best: GridRead;
+  // a big side with a one-colour middle also "fits" a smaller grid: keep near the guide's size (Dan fills the outline)
+  const sizeOk = (g: Grid) => g.size > nom.size * 0.84 && g.size < nom.size * 1.2;
+  coarse = coarse.filter((c) => sizeOk(c.grid));
+  best = coarse[0];
+  for (const start of coarse.slice(0, 6)) {
+    let cur = start, step = { s: 0.04, x: 0.04 * D, r: 0.06 };
+    for (let round = 0; round < 4; round++) {
+      let moved = true;
+      for (let it = 0; moved && it < 6; it++) {
+        moved = false;
+        const b = cur.grid;
+        for (const g of [{ ...b, size: b.size * (1 + step.s) }, { ...b, size: b.size * (1 - step.s) }, { ...b, cx: b.cx + step.x }, { ...b, cx: b.cx - step.x }, { ...b, cy: b.cy + step.x }, { ...b, cy: b.cy - step.x }, { ...b, rot: b.rot + step.r }, { ...b, rot: b.rot - step.r }]) {
+          if (!sizeOk(g)) continue;
+          const r = scoreGrid(img, g, nom);
+          if (r.score < cur.score) { cur = r; moved = true; }
+        }
+      }
+      step = { s: step.s / 2, x: step.x / 2, r: step.r / 2 };
+    }
+    if (cur.score < best.score) best = cur;
+  }
+  return best;
+}
 
 /**
  * A patch this uneven is unsure: a shine across part of the sticker, or the

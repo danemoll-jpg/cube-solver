@@ -30,8 +30,9 @@ const CYCLE: Face[] = ["U", "D", "F", "B", "R", "L"];
 const STEADY_MS = 500, FRAME_MS = 110;
 
 /** Which puzzle these screens are for: the 2x2, the 4x4 or (Round 11) the 5x5. */
-let P: { pid: "2x2" | "4x4" | "5x5"; N: 2 | 4 | 5 } = { pid: "2x2", N: 2 };
-export function use(pid: string) { P = pid === "4x4" ? { pid: "4x4", N: 4 } : pid === "5x5" ? { pid: "5x5", N: 5 } : { pid: "2x2", N: 2 }; }
+let P: { pid: string; N: 2 | 4 | 5 | 6 | 7 } = { pid: "2x2", N: 2 };
+/** Round 13: the 6x6 and 7x7 too. */
+export function use(pid: string) { const n = +pid[0]; P = { pid: ["4x4", "5x5", "6x6", "7x7"].includes(pid) ? pid : "2x2", N: ([4, 5, 6, 7].includes(n) ? n : 2) as 2 | 4 | 5 | 6 | 7 }; }
 const getRead = () => store.getReadSq(P.pid);
 const setRead = (r: store.SavedRead2 | null) => store.setReadSq(P.pid, r);
 type AnyReading = (Reading2 | ReadingN) & { doubtful: number[]; shown: Face[]; rescan: Slot2[] };
@@ -227,7 +228,7 @@ function fromSaved(s: store.SavedRead2): Scans2 {
 function currentReading(): AnyReading | null {
   const s = getRead();
   if (!s) return null;
-  try { return P.N === 2 ? readFaces2(fromSaved(s), s.fixed as Record<number, Face>) : readFacesN(fromSaved(s), P.N as 4 | 5, s.fixed as Record<number, Face>); } catch { return null; }
+  try { return P.N === 2 ? readFaces2(fromSaved(s), s.fixed as Record<number, Face>) : readFacesN(fromSaved(s), P.N as 4 | 5 | 6 | 7, s.fixed as Record<number, Face>); } catch { return null; }
 }
 const facelets = () => (P.N === 2 ? FACELETS2 : faceletsN(P.N));
 
@@ -289,7 +290,7 @@ export function onYes2(): string {
   if (r.problem === "unreadable") return `/${P.pid}/check`;
   if (P.N >= 4) {
     let f: FoundN;
-    try { f = findStepN((r as ReadingN).state, P.N as 4 | 5, store.getMode("3x3")); }
+    try { f = findStepN((r as ReadingN).state, P.N as 4 | 5 | 6 | 7, store.getMode("3x3")); }
     catch {
       store.setFound({ route: `/${P.pid}/found`, text: "I couldn't work out the step from these colours. Check them again, or pick it yourself from pictures.", at: Date.now() });
       return `/${P.pid}/found`;
@@ -336,7 +337,7 @@ function noteForN(f: FoundN, r: ReadingN): { text: string; extra?: string } {
     case "edges":
       return { text: `From your scan: the middles are done ✓. Now <b>pair the edges</b> (${f.done} of 12 edges are paired).`, extra: pic };
     case "edge-flip":
-      return { text: `From your scan: the middles are done ✓ and 11 edges are paired. The last edge's two outer halves are the wrong way round (its middle piece is fine): that's the <b>last-edge parity</b>. Hold that edge at the front, on top.`, extra: pic };
+      return { text: `From your scan: the middles are done ✓ and 11 edges are paired. The last edge's ${f.caseId === "l2e-parity" ? "two outer halves" : "two halves next to its middle piece"} are the wrong way round (its middle piece is fine): that's the <b>last-edge parity</b>. Hold that edge at the front, on top.`, extra: pic };
     case "parity":
       return f.caseId === "oll-parity"
         ? { text: `From your scan: <b>OLL parity</b> — one top edge is flipped, which can't happen on a 3x3. Hold that edge at the front, top on top.`, extra: pic }

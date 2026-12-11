@@ -69,7 +69,8 @@
   in `scanflow2.ts`): 16 dots, sides by order, pieces fitted, then middles /
   edges / parity / the 3x3 step. 5x5 camera scan (Round 11, v5.0): same screens and
   code (`facesN.ts` fits edge middles and the fixed middles too; `stageN.ts` adds
-  last-edge parity). 6x6/7x7: picture-picking only.
+  last-edge parity). 6x6/7x7 camera scan (v5.6, `src/read/scan67.test.ts`): same again;
+  `grid.ts` searches harder for n ≥ 6.
 - Pyraminx (Round 7, `src/data/pyraminx.ts`, sim `src/cube/pyra.ts` any
   number of layers, pictures `drawP.ts` opened out flat): WCA notation
   (U L R B two layers, u l r b tips), front green, left red, right blue,

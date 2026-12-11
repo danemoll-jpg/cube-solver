@@ -72,7 +72,7 @@ export interface ReadingN {
   rescan: Slot2[];
 }
 
-export function readFacesN(scans: ScansN, N: 4 | 5, fixed: Record<number, Face> = {}): ReadingN {
+export function readFacesN(scans: ScansN, N: 4 | 5 | 6 | 7, fixed: Record<number, Face> = {}): ReadingN {
   if (SLOTS2.some((s) => !scans[s])) throw new Error("need all five sides");
   const F = faceletsN(N);
   const samples: RGB[] = [], sideMax: number[] = [], uneven: boolean[] = [];
@@ -129,7 +129,9 @@ function wingWays(N: number): Map<string, Map<string, string>> {
   const M = N - 1;
   // place → wing → "normal of the place's sticker → wing's home normal" for each of its two stickers
   const out = new Map<string, Map<string, string>>();
-  const moves = ["R", "L", "U", "D", "F", "B", "2R", "2L", "2U", "2D", "2F", "2B"];
+  // outer turns and every inner layer (6x6/7x7: layers 2 and 3)
+  const moves = ["R", "L", "U", "D", "F", "B"];
+  for (let k = 2; k <= Math.floor(N / 2); k++) moves.push(...["R", "L", "U", "D", "F", "B"].map((m) => `${k}${m}`));
   // follow each wing on its own (just its two stickers) through every turn
   for (const wing of piecesOf(solvedN(N), (p) => outer(p, M) === 2)) {
     const id = wing.pos.join();
