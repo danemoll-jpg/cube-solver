@@ -12,7 +12,7 @@ const out = process.argv[3] ?? "shots-tmp/scan";
 mkdirSync(out, { recursive: true });
 const sq = video.match(/-(2x2|4x4)\.y4m$/)?.[1];
 // shaped scans (Round 12): <pid>-<scene>.y4m from make-shape-video.ts
-const shaped = video.match(/[\\/](pyraminx|[a-z0-9]+minx|sq1|sq2)-[a-z-]+\.y4m$/)?.[1];
+const shaped = video.match(/[\\/](pyraminx5?|[a-z0-9]+minx|sq1|sq2)-[a-z-]+\.y4m$/)?.[1];
 const two = !!sq;
 const P = sq ?? shaped ?? "3x3";
 const expected = readFileSync(join(dirname(video), sq || shaped ? `expected-${P}.txt` : "expected.txt"), "utf8").trim();

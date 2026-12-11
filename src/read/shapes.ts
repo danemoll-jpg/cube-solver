@@ -100,6 +100,16 @@ function borderPairs(L: Layout): [Pt, Pt][] {
   return out;
 }
 const BORDER = new WeakMap<Layout, [Pt, Pt][]>();
+/** The lines between stickers (black plastic, or a groove): each cell's side middles, with the cell. */
+const GAPS = new WeakMap<Layout, [number, Pt][]>();
+function gapsOf(L: Layout): [number, Pt][] {
+  let g = GAPS.get(L);
+  if (!g) { g = L.cells.flatMap((poly, k) => poly.map((a, i): [number, Pt] => { const b = poly[(i + 1) % poly.length]; return [k, [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]]; })); GAPS.set(L, g); }
+  return g;
+}
+const lum = (c: RGB) => c[0] * 0.3 + c[1] * 0.59 + c[2] * 0.11;
+/** Weight of "the lines between stickers are darker than the stickers" (lines the dots up on small stickers). */
+export const GAP_WEIGHT = 1.0;
 
 /** Score of one placement (lower = better) and its cells. */
 export function scorePlace(img: Img, L: Layout, pl: Place, nominal: Place): ShapeRead {
@@ -118,39 +128,55 @@ export function scorePlace(img: Img, L: Layout, pl: Place, nominal: Place): Shap
   for (const [i, o] of pairs) edge += Math.min(1, diff(pixel(img, ...toPic(pl, i)), pixel(img, ...toPic(pl, o))) / 0.35);
   const edgeShare = edge / pairs.length;
   s += (1 - edgeShare) * 2.5;
+  if (GAP_WEIGHT) {
+    const gaps = gapsOf(L);
+    let dark = 0;
+    for (const [k, p] of gaps) { const c = lum(cells[k].rgb); dark += Math.max(0, Math.min(1, (c - lum(pixel(img, ...toPic(pl, p)))) / (c * 0.35 + 4))); }
+    s += (1 - dark / gaps.length) * GAP_WEIGHT;
+  }
   s += 0.6 * (Math.abs(Math.log(pl.size / nominal.size)) + (Math.abs(pl.cx - nominal.cx) + Math.abs(pl.cy - nominal.cy)) / nominal.size + Math.abs(pl.rot) / 0.4);
   return { place: pl, cells, score: s, edge: edgeShare };
 }
 
 /** Best placement near the guide (and near last frame's, if any). */
+/** Polish a placement: nudge one thing at a time (size, left/right, up/down, tilt), smaller and smaller. */
+function polish(img: Img, L: Layout, start: ShapeRead, nom: Place): ShapeRead {
+  let cur = start, step = { s: 0.05, x: 0.05 * nom.size, r: 0.07 };
+  for (let round = 0; round < 4; round++) {
+    let moved = true;
+    for (let it = 0; moved && it < 6; it++) {
+      moved = false;
+      const b = cur.place;
+      for (const pl of [
+        { ...b, size: b.size * (1 + step.s) }, { ...b, size: b.size * (1 - step.s) },
+        { ...b, cx: b.cx + step.x }, { ...b, cx: b.cx - step.x },
+        { ...b, cy: b.cy + step.x }, { ...b, cy: b.cy - step.x },
+        { ...b, rot: b.rot + step.r }, { ...b, rot: b.rot - step.r },
+      ]) { const r = scorePlace(img, L, pl, nom); if (r.score < cur.score) { cur = r; moved = true; } }
+    }
+    step = { s: step.s / 2, x: step.x / 2, r: step.r / 2 };
+  }
+  return cur;
+}
+
+/** Best placement near the guide (and near last frame's, if any). */
 export function findShape(img: Img, L: Layout, prev?: Place): ShapeRead {
   const nom = nominalPlace(img.width);
+  // live: start from last frame's spot; if that still fits well, that's it (fast)
+  if (prev) {
+    const r = polish(img, L, scorePlace(img, L, prev, nom), nom);
+    if (r.score < MAX_SHAPE_SCORE * 0.6 && r.edge >= MIN_SHAPE_EDGE) return r;
+  }
   const D = nom.size;
   const coarse: ShapeRead[] = [];
-  for (const ds of [0.8, 0.9, 1, 1.1, 1.22])
+  for (const ds of [0.82, 0.94, 1.06, 1.2])
     for (const dx of [-0.2, -0.1, 0, 0.1, 0.2])
       for (const dy of [-0.2, -0.1, 0, 0.1, 0.2])
-        for (const rot of [-0.15, 0, 0.15]) coarse.push(scorePlace(img, L, { ...nom, cx: nom.cx + dx * D, cy: nom.cy + dy * D, size: nom.size * ds, rot }, nom));
-  if (prev) coarse.push(scorePlace(img, L, prev, nom));
+        for (const rot of [-0.12, 0, 0.12]) coarse.push(scorePlace(img, L, { ...nom, cx: nom.cx + dx * D, cy: nom.cy + dy * D, size: nom.size * ds, rot }, nom));
   coarse.sort((x, y) => x.score - y.score);
   // small stickers (a pyraminx's) make the score bumpy: polish the best few, not just one
   let best = coarse[0];
-  for (const start of coarse.slice(0, 5)) {
-    let cur = start, step = { s: 0.05, x: 0.05 * D, r: 0.07 };
-    for (let round = 0; round < 3; round++) {
-      const b: Place = cur.place;
-      for (const a of [-1, 0, 1])
-        for (const bx of [-1, 0, 1])
-          for (const by of [-1, 0, 1])
-            for (const c of [-1, 0, 1])
-              if (a || bx || by || c) {
-                const r = scorePlace(img, L, { ...b, cx: b.cx + bx * step.x, cy: b.cy + by * step.x, size: b.size * (1 + a * step.s), rot: b.rot + c * step.r }, nom);
-                if (r.score < cur.score) cur = r;
-              }
-      step = { s: step.s / 2, x: step.x / 2, r: step.r / 2 };
-    }
-    if (cur.score < best.score) best = cur;
-  }
+  for (const start of coarse.slice(0, 6)) { const r = polish(img, L, start, nom); if (r.score < best.score) best = r; }
   return best;
 }
 

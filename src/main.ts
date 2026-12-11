@@ -20,15 +20,18 @@ const foundNote = flow.foundNote;
 /** The picture list for a puzzle (the 3x3's first screen is "show me your cube"). */
 const listRoute = (p: Puzzle) => `/${p.id}/pick`;
 /** Puzzles with a "Show me your cube" start screen (camera); the rest start at the pictures. */
-const SCANS = new Set(["3x3", "2x2", "4x4", "5x5", "pyraminx"]);
+const SCANS = new Set(["3x3", "2x2", "4x4", "5x5", "pyraminx", "pyraminx5"]);
 /** Puzzles read side by side in scan order (scanflow2.ts): the 2x2 and the 4x4. */
 const SQUARE = new Set(["2x2", "4x4", "5x5"]);
 /** Other puzzles with a camera scan (scanflowX.ts, Round 12), by their scan description. */
-const SHAPED: Record<string, () => flowX.ScanDef> = { pyraminx: () => pyraDef("pyraminx", 3) };
+const SHAPED: Record<string, () => flowX.ScanDef> = {
+  pyraminx: () => pyraDef(findPuzzle("pyraminx")!, 3),
+  pyraminx5: () => pyraDef(findPuzzle("pyraminx5")!, 5),
+};
 
 registerSW({ immediate: true });
 /** Shown on the home screen; bump it with every build Dan should check. */
-const VERSION = "5.4";
+const VERSION = "5.5";
 
 const app = document.getElementById("app")!;
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
@@ -102,7 +105,7 @@ function home() {
   ).join("");
   const later = LATER.map((l) => `<div class="tile off" aria-disabled="true">${laterIcon(l.icon)}<span>${esc(l.name)}</span><small>later</small></div>`).join("");
   return `${header("Where was I?")}
-    <main><p class="lead">Which kind of puzzle are you solving?</p><div class="tiles">${groups}${later}</div><p class="version">Version ${VERSION} — photo scan for the pyraminx</p></main>`;
+    <main><p class="lead">Which kind of puzzle are you solving?</p><div class="tiles">${groups}${later}</div><p class="version">Version ${VERSION} — photo scan for the 5-layer pyraminx</p></main>`;
 }
 
 function groupScreen(id: string) {

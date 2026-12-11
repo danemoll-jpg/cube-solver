@@ -82,7 +82,8 @@
   shape of side (cells as polygons; gate = score + outline contrast), `src/ui/scanflowX.ts`
   is the screens, `src/ui/scanDefs.ts` says per puzzle the sides in order, how to read
   and which step. Pyraminx (`src/read/pyraScan.ts`): front tip up, a third left twice,
-  then the bottom pointing down; fake-photo accuracy in `src/read/scanP.test.ts`;
+  then the bottom pointing down (any number of layers; 5-layer v5.5, step by `findStepPN`);
+  fake-photo accuracy in `src/read/scanP.test.ts`;
   browser check: `npx vite-node scripts/make-shape-video.ts -- test-photos/scan-video normal pyraminx`
   then `npm run scan:check -- test-photos/scan-video/pyraminx-normal.y4m`.
 - Smart cube (3x3, `src/smart/`, `src/ui/smart.ts`, Round 3): the cube's

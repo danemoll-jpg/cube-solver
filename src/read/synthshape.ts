@@ -22,13 +22,14 @@ function inside(p: Pt, poly: Pt[]): boolean {
 const grow = (poly: Pt[], k: number): Pt[] => { const c = centroid(poly); return poly.map(([x, y]) => [c[0] + (x - c[0]) * k, c[1] + (y - c[1]) * k]); };
 
 /** colours: one per cell of the layout (as the camera should see them). */
-export function renderShape(L: Layout, colours: RGB[], R: () => number, o: { scene: Scene; gap?: number }): Img {
+export function renderShape(L: Layout, colours: RGB[], R: () => number, o: { scene: Scene; gap?: number; truth?: { cx: number; cy: number; size: number; rot: number } }): Img {
   const S = SHAPE_SIZE, img = new Uint8ClampedArray(S * S * 4);
   const off = o.scene === "offset";
   const size = S * SHAPE_GUIDE * (off ? 0.84 + R() * 0.32 : 0.93 + R() * 0.14);
   const cx = S / 2 + (R() - 0.5) * S * SHAPE_GUIDE * (off ? 0.3 : 0.08);
   const cy = S / 2 + (R() - 0.5) * S * SHAPE_GUIDE * (off ? 0.3 : 0.08);
   const rot = (R() - 0.5) * (off ? 0.3 : 0.08);
+  if (o.truth) Object.assign(o.truth, { cx, cy, size, rot });
   const keyX = (R() - 0.5) * (off ? 0.16 : 0.04), keyY = (R() - 0.5) * (off ? 0.16 : 0.04);
   const table = TABLES[Math.floor(R() * TABLES.length)];
   const expo = o.scene === "dim" ? 0.35 + R() * 0.2 : 0.85 + R() * 0.25;

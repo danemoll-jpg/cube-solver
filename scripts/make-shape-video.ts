@@ -5,7 +5,8 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { applyAlgP, solvedP, type Side } from "../src/cube/pyra";
-import { faceletsP, findStepP3, layoutP, SLOTSP, truthP } from "../src/read/pyraScan";
+import { faceletsP, findStepP3, findStepPN, layoutP, SLOTSP, truthP } from "../src/read/pyraScan";
+import { pyraminx5 } from "../src/data/pyraN";
 import { renderShape } from "../src/read/synthshape";
 import { renderEmpty, rng, type Scene } from "../src/read/synthface";
 import type { Img, RGB } from "../src/read/colour";
@@ -17,8 +18,9 @@ const pid = args[2] ?? "pyraminx";
 mkdirSync(dir, { recursive: true });
 const R = rng(2027);
 const PLASTIC: Record<Side, RGB> = { F: [40, 170, 70], L: [222, 40, 40], R: [30, 90, 200], D: [240, 210, 20] };
-const N = 3, s = applyAlgP(solvedP(N), "R U R' U' L' U' L", N), truth = truthP(s, N);
-const f = findStepP3(s);
+const N = pid === "pyraminx5" ? 5 : 3;
+const s = applyAlgP(solvedP(N), N === 3 ? "R U R' U' L' U' L" : "3U 3L 3R' 3L 3R 3L' 3U' 3L'", N), truth = truthP(s, N);
+const f = N === 3 ? findStepP3(s) : findStepPN(s, N, pyraminx5.stages);
 const expected = f.kind === "solved" ? `/${pid}/found` : `/${pid}/${f.stage}`;
 const sides: Img[] = SLOTSP.map((slot) => renderShape(layoutP(slot, N), faceletsP(N).filter((x) => x.slot === slot).map((x) => PLASTIC[truth[x.i]]), R, { scene }));
 

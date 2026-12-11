@@ -239,23 +239,30 @@ export function findStepP3(s: PState): FoundP {
 export { WORD as COLOUR_WORD };
 
 /**
- * Bigger pyraminxes: the steps in the order of the data file; a step is
- * where Dan is if a piece that step finishes (one no later step moves) is
- * wrong. "Wrong" against the colours the corner pieces say each side has.
+ * Bigger pyraminxes (Dan's video order: middles first, tips last). Each side's
+ * colour comes from its three-colour middles; until those line up, that's the
+ * step. After that a step is where Dan is if a piece it finishes is wrong — a
+ * kind of piece its moves change and no later step's moves change.
  */
-export function findStepPN(s: PState, N: number, stages: { id: string; cases?: { algs: string[] }[] }[], hold: Record<Side, Side>): FoundP {
+export function findStepPN(s: PState, N: number, stages: { id: string; cases?: { algs: string[] }[] }[]): FoundP {
   const col = colourAt(s), pieces = piecesP(N);
   if (SIDES.every((side) => s.filter((k) => k.side === side).every((k, _, a) => k.home === a[0].home))) return { kind: "solved" };
-  const movedFrom = (i: number) => {
-    const set = new Set<string>();
-    for (const st of stages.slice(i)) for (const c of st.cases ?? []) for (const k of applyAlgP(solvedP(N), c.algs[0], N)) if (k.home !== k.side) set.add([...pieceOfP(k.pos, N)].sort().join(""));
-    return set;
-  };
-  for (let i = 0; i < stages.length; i++) {
-    const now = movedFrom(i), later = movedFrom(i + 1);
-    const finished = [...now].filter((x) => !later.has(x));
-    const wrong = pieces.some((p) => finished.includes(p.sig) && p.places.some((q) => col(q.pos, q.side) !== hold[q.side]));
-    if (wrong) return { kind: "stage", stage: stages[i].id, note: "" };
+  const mids = pieces.filter((p) => p.kind === "middle");
+  const sideColour = {} as Record<Side, Side>;
+  for (const side of SIDES) {
+    const cs = mids.flatMap((m) => m.places.filter((q) => q.side === side).map((q) => col(q.pos, q.side)));
+    if (cs.some((c) => c !== cs[0])) return { kind: "stage", stage: stages.find((x) => x.id === "middles")?.id ?? stages[0].id, note: "" };
+    sideColour[side] = cs[0];
   }
-  return { kind: "solved" };
+  const moves = stages.map((st) => {
+    const set = new Set<string>();
+    for (const c of st.cases ?? []) for (const k of applyAlgP(solvedP(N), c.algs[0], N)) if (k.home !== k.side) set.add([...pieceOfP(k.pos, N)].sort().join(""));
+    return set;
+  });
+  for (let i = 0; i < stages.length; i++) {
+    const finished = [...moves[i]].filter((x) => !moves.slice(i + 1).some((m) => m.has(x)));
+    if (pieces.some((p) => finished.includes(p.sig) && p.places.some((q) => col(q.pos, q.side) !== sideColour[q.side]))) return { kind: "stage", stage: stages[i].id, note: "" };
+  }
+  // nothing a step finishes is wrong but it isn't solved: shouldn't happen on a real pyraminx
+  return { kind: "stage", stage: stages[stages.length - 1].id, note: "" };
 }

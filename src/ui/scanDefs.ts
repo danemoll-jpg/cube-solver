@@ -2,7 +2,8 @@
 // order shown, how each side looks, how to read it and which step it is.
 import { PCOLOURS } from "../cube/drawP";
 import type { Side } from "../cube/pyra";
-import { findStepP3, layoutP, readPyra, SLOTSP, type ScansP } from "../read/pyraScan";
+import { findStepP3, findStepPN, layoutP, readPyra, SLOTSP, type ScansP } from "../read/pyraScan";
+import type { Puzzle } from "../data/types";
 import type { ScanDef } from "./scanflowX";
 
 const PYRA_ASK: Record<string, string> = {
@@ -18,7 +19,8 @@ const STEP_TEXT: Record<string, string> = {
   last: "The bottom layer is done ✓. Next: <b>the last three edges</b> on top.",
 };
 
-export function pyraDef(pid: string, N: number): ScanDef {
+export function pyraDef(p: Puzzle, N: number): ScanDef {
+  const pid = p.id;
   return {
     pid, noun: "pyraminx", slots: SLOTSP,
     slotName: { front: "First side", right: "Second side", left: "Third side", bottom: "Bottom" },
@@ -28,9 +30,13 @@ export function pyraDef(pid: string, N: number): ScanDef {
     read: (scans, fixed) => readPyra(scans as ScansP, N, fixed as Record<number, Side>),
     palette: { F: PCOLOURS.F, L: PCOLOURS.L, R: PCOLOURS.R, D: PCOLOURS.D },
     step: (r) => {
-      const f = findStepP3((r as ReturnType<typeof readPyra>).state);
+      const st = (r as ReturnType<typeof readPyra>).state;
+      const f = N === 3 ? findStepP3(st) : findStepPN(st, N, p.stages);
       if (f.kind === "solved") return { route: `/${pid}/found`, text: "Your pyraminx is <b>solved</b> 🎉" };
-      return { route: `/${pid}/${f.stage}`, text: STEP_TEXT[f.stage] ?? "" };
+      const stage = p.stages.find((x) => x.id === f.stage);
+      const i = stage ? p.stages.indexOf(stage) : 0;
+      const text = N === 3 ? STEP_TEXT[f.stage] ?? "" : `${i ? `${p.stages.slice(0, i).map((x) => x.title).join(", ")} done ✓. ` : ""}Your next step: <b>${(stage?.title ?? f.stage).toLowerCase()}</b>.`;
+      return { route: `/${pid}/${f.stage}`, text };
     },
   };
 }
