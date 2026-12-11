@@ -67,3 +67,29 @@ export const gigaminx: Puzzle = {
     likeMegaminx(2),
   ],
 };
+
+/** Teraminx: 7 layers (cubing.js draws it from its puzzle-geometry description). */
+const c = (n: number, alg: string, what: string, looksLike: string, extra: string[] = []) =>
+  groupStage({ id: `centres-${n}`, name: `Centres ${n} of 6`, orbit: n === 1 ? "CENTERS3" : n === 2 ? "CENTERS6" : n === 3 ? "CENTERS" : n === 4 ? "CENTERS2" : n === 5 ? "CENTERS4" : "CENTERS5", alg, what },
+    looksLike, "Make these centre pieces (the coloured ones in the picture) match their side's middle.", extra);
+const LATER = ["These moves may mix up the centre pieces of later steps and the edges — they come next."];
+export const teraminx: Puzzle = {
+  id: "teraminx", name: "Teraminx", twisty: "teraminx", shape: "megaminx", size: 7,
+  method: "Centres, edges, then like a megaminx", hasTwoLook: false, finish: "Solved! 🎉",
+  stages: [
+    c(1, "2R U 2R' U'", "centre pieces of this group", "Some centre pieces of the first group (see the picture) are the wrong colour", LATER),
+    c(2, "3R U 3R' U'", "centre pieces of this group", "Group 1 done; some of group 2 are wrong", LATER),
+    c(3, "U 2R U' 2F U 2R' U' 2F'", "centre pieces of this group", "Groups 1–2 done; some of group 3 are wrong"),
+    c(4, "U 2F U' 3F U 2F' U' 3F'", "centre pieces of this group", "Groups 1–3 done; some of group 4 are wrong"),
+    c(5, "U 3F U' 2F U 3F' U' 2F'", "centre pieces of this group", "Groups 1–4 done; some of group 5 are wrong"),
+    c(6, "U 3R U' 3F U 3R' U' 3F'", "centre pieces of this group", "Groups 1–5 done; some of group 6 are wrong"),
+    groupStage({ id: "edges-inner", name: "Pair the edges (next to the middle)", orbit: "EDGES2", alg: "U F U' 3F U F' U' 3F'", what: "edge pieces right next to an edge's middle piece" },
+      "Centres done; on some edges the pieces right next to the middle piece don't match it",
+      "Make the two pieces right next to each edge's middle piece match it.",
+      ["The middle piece of an edge doesn't have to be in its right place yet: just make the pieces beside it match it."], "EDGES2,EDGES3,CENTERS,CENTERS2,CENTERS3,CENTERS4,CENTERS5,CENTERS6"),
+    groupStage({ id: "edges-outer", name: "Pair the edges (outer pieces)", orbit: "EDGES", alg: "U F U' 2F U F' U' 2F'", what: "outer edge pieces" },
+      "Inner edge pieces done; some outer ones don't match",
+      "Finish each edge: the outer pieces must match too.", [], "EDGES,EDGES2,EDGES3,CENTERS,CENTERS2,CENTERS3,CENTERS4,CENTERS5,CENTERS6"),
+    likeMegaminx(3),
+  ],
+};

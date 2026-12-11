@@ -3,7 +3,9 @@
 import { describe, expect, it } from "vitest";
 import { puzzles } from "cubing/puzzles";
 import { applyAlgM, geoOf, parseAlgM, solvedM, type MState } from "../cube/minx";
-import { gigaminx } from "./minxN";
+import { KPuzzle } from "cubing/kpuzzle";
+import { getPuzzleGeometryByDesc } from "cubing/puzzle-geometry";
+import { gigaminx, teraminx } from "./minxN";
 
 const movedBy = (s: MState, P: string) => {
   const r = solvedM(P), out: Record<string, number[]> = {};
@@ -59,6 +61,48 @@ describe("gigaminx", () => {
           const k = where.join();
           if (!seen.has(k)) { seen.add(k); queue.push(where); }
         }
+      }
+      expect(new Set(Array.from({ length: n }, (_, i) => find(i))).size, st.id).toBe(1);
+    }
+  }, 120000);
+});
+
+describe("teraminx", () => {
+  const P = "teraminx";
+  it("our simulator gives exactly cubing.js's pieces (its puzzle-geometry description)", () => {
+    const kp = new KPuzzle(getPuzzleGeometryByDesc(geoOf(P).desc!, { allMoves: true }).getKPuzzleDefinition(true));
+    const alg = "U 2R F' 3U 3F2 R 2F' BR 4U L2 3R'";
+    const ours = applyAlgM(solvedM(P), alg, P), theirs = kp.defaultPattern().applyAlg(alg).patternData;
+    for (const o of geoOf(P).orbits) { expect(ours[o.name].p).toEqual(theirs[o.name].pieces); expect(ours[o.name].o).toEqual(theirs[o.name].orientation); }
+  });
+  it("each step's alg: three pieces of its kind; it never moves pieces of earlier steps", () => {
+    const kindOf = (st: (typeof teraminx.stages)[number]) => (st.caseMask as string).slice(2).split(",")[0];
+    const steps = teraminx.stages.filter((s) => s.cases);
+    steps.forEach((st, k) => {
+      const earlier = new Set(steps.slice(0, k).map(kindOf));
+      for (const c of st.cases!) {
+        const m = movedBy(applyAlgM(solvedM(P), c.algs[0], P), P);
+        expect(m[kindOf(st)]?.length, c.id).toBe(3);
+        for (const o of Object.keys(m)) expect(earlier.has(o), `${c.id} moved ${o}, solved earlier`).toBe(false);
+        if (k >= 2) expect(Object.keys(m), c.id).toEqual([kindOf(st)]); // from group 3 on: nothing else moves
+      }
+    });
+  });
+  it("with setup turns every piece of each kind can be reached", () => {
+    const g = geoOf(P);
+    const faces = Object.keys(g.moves).filter((m) => /^[A-Z]+$/.test(m) && !m.endsWith("v"));
+    const turns = [...faces, ...faces.map((f) => "2" + f), ...faces.map((f) => "3" + f)].filter((t) => g.moves[t]);
+    for (const st of teraminx.stages.filter((s) => s.cases)) {
+      const kind = (st.caseMask as string).slice(2).split(",")[0], n = g.orbits.find((o) => o.name === kind)!.n;
+      const perms = turns.map((t) => { const pm = g.moves[t][kind][0], inv: number[] = []; pm.forEach((x, i) => (inv[x] = i)); return inv; });
+      const start = movedBy(applyAlgM(solvedM(P), st.cases![0].algs[0], P), P)[kind];
+      const parent = Array.from({ length: n }, (_, i) => i);
+      const find = (x: number): number => (parent[x] === x ? x : (parent[x] = find(parent[x])));
+      const seen = new Set([start.join()]), queue = [start];
+      while (queue.length) {
+        const cur = queue.pop()!;
+        for (const x of cur.slice(1)) parent[find(x)] = find(cur[0]);
+        for (const pm of perms) { const w = cur.map((x) => pm[x]).sort((a, b) => a - b); if (!seen.has(w.join())) { seen.add(w.join()); queue.push(w); } }
       }
       expect(new Set(Array.from({ length: n }, (_, i) => find(i))).size, st.id).toBe(1);
     }

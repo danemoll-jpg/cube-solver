@@ -9,7 +9,7 @@ import tera from "./minx/teraminx.json";
 
 type Orbit = { name: string; n: number; ori: number };
 type Geo = {
-  id: string; orbits: Orbit[]; viewBox: string; faces: string[];
+  id: string; desc: string | null; orbits: Orbit[]; viewBox: string; faces: string[];
   solved: Record<string, [number[], number[]]>;
   moves: Record<string, Record<string, [number[], number[]]>>;
   polys: { id: string; face: string; fill: string; points: string }[];
