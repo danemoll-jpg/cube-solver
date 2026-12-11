@@ -60,8 +60,8 @@
   reduction (middles, pair edges, 3x3 stage, parity). One recipe for all
   sizes; every alg is checked sticker by sticker in `src/data/big.test.ts`.
   SiGN notation: R, Rw, 3Rw, 2R (inner slice); never lower-case r/l.
-  Dan confirmed reduction 2026-12-11; Yau for the 4x4 added as a second method
-  (v5.1, "4x4yau", Method switch on the 4x4 page; `METHODS` in `src/data/index.ts`). 4x4 camera scan
+  Dan confirmed reduction 2026-12-11; Yau for the 4x4 and 5x5 added as a second method
+  (v5.1/v5.2, "4x4yau"/"5x5yau", Method switch on the 4x4/5x5 pages; `METHODS` in `src/data/index.ts`). 4x4 camera scan
   (Round 6b, `src/read/facesN.ts`, `stageN.ts`, screens shared with the 2x2
   in `scanflow2.ts`): 16 dots, sides by order, pieces fitted, then middles /
   edges / parity / the 3x3 step. 5x5 camera scan (Round 11, v5.0): same screens and

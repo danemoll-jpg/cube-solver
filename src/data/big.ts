@@ -169,7 +169,7 @@ export function bigCube(N: 4 | 5 | 6 | 7): Puzzle {
 export const cube4 = bigCube(4), cube5 = bigCube(5), cube6 = bigCube(6), cube7 = bigCube(7);
 
 // ---------- Yau (Round 11; Dan: "go ahead and do the 5x5 and yau") ----------
-// The 4x4 the Yau way: white and yellow middles, three white cross edges,
+// The 4x4 and 5x5 the Yau way: white and yellow middles, three white cross edges,
 // the last four middles, the last cross edge, pair the other eight edges
 // (keeping the cross), then the 3x3 steps from the first two layers on, with
 // parity. Reduction stays the default; a switch on the 4x4 page picks.
@@ -178,7 +178,8 @@ export const cube4 = bigCube(4), cube5 = bigCube(5), cube6 = bigCube(6), cube7 =
 /** Tip the cube so white (with the cross) is on the right, do the moves, tip it back. */
 const onRight = (a: string) => `z' ${a} z`;
 const YAU_PAIR = "Uw' R U' R' Uw", YAU_FLIP = "R U R' F R' F' R", YAU_LAST2 = "Uw R U R' F R' F' R Uw'";
-export function yau4(): Puzzle {
+export function yau(N: 4 | 5): Puzzle {
+  const odd = N === 5;
   const cross = (id: string, title: string, looksLike: string, goal: string, n: string): Stage => ({
     id, label: "Cross", title, looksLike, goal,
     picture: { setup: "", view: "bottom", mask: "edges" },
@@ -216,8 +217,10 @@ export function yau4(): Puzzle {
       { id: "y-flip-pair", label: "Edges · Flip a finished pair out", hint: "Bring an unfinished edge to the front right first: this swaps a finished pair into its place.", algs: [YAU_FLIP] },
       { id: "y-last-two", label: "Edges · Last two edges", hint: "Only two edges left: put them at the front right and back right of the middle layer.", algs: [YAU_LAST2] },
     ],
-    tips: ["All these moves keep the white cross and the middles (checked).", "Odd one left with its halves flipped? Carry on: it shows up as OLL parity on the yellow top."],
+    tips: ["All these moves keep the white cross and the middles (checked).", odd ? "The middle piece of each edge decides its colours: pair the outer halves to it." : "Odd one left with its halves flipped? Carry on: it shows up as OLL parity on the yellow top."],
   };
+  // the 5x5's last edge can have its outer halves swapped: same moves as Reduction (they keep the cross)
+  if (odd) edges.cases!.push({ id: "l2e-parity", label: "Parity · Last edge flipped", hint: "The last edge's two outer halves are the wrong way round (its middle is fine). Hold it at the front, on top.", algs: [flip(2)] });
   const f2l: Stage = {
     id: "solve3", label: "3x3 stage", title: "Solve it like a 3x3 (cross done)",
     looksLike: "Middles, edges and the white cross done",
@@ -225,22 +228,22 @@ export function yau4(): Puzzle {
     picture: { setup: "R U R' U' F' U F", view: "iso", mask: "full" },
     modes: ["full"],
     link: { route: "/3x3/pick", text: "Open the 3x3 steps" },
-    tips: ["Turn only the outer layers (R, U, F…), never the inner ones, or the pairs break.", "Parity can still show up on the yellow top or at the very end: see the next step."],
+    tips: ["Turn only the outer layers (R, U, F…), never the inner ones, or the pairs break.", odd ? "A paired 5x5 has no parity left: it solves exactly like a 3x3." : "Parity can still show up on the yellow top or at the very end: see the next step."],
   };
   return {
-    id: "4x4yau", name: "4x4 cube (Yau)", twisty: "4x4x4", size: 4,
+    id: `${N}x${N}yau`, name: `${N}x${N} cube (Yau)`, twisty: `${N}x${N}x${N}` as Puzzle["twisty"], size: N,
     method: "Yau: middles, cross, middles, edges, 3x3",
     hasTwoLook: false,
     finish: "Solved! If the top is off by a turn, turn it until the sides line up.",
     stages: [
-      { ...centres(), id: "centres2", title: "White and yellow middles", looksLike: "White and yellow middles not done yet", goal: "Make the white middle (bottom), then the yellow one opposite it (top).", tips: ["White first, on the bottom; then yellow on top. Make bars of two and drop them in."] },
-      cross("cross3", "Three white cross edges", "White and yellow middles done; the white cross isn't", "Pair three white edges and put them in the cross on the bottom, leaving the front one for later.", "the white and yellow middles"),
+      { ...centres(), id: "centres2", title: "White and yellow middles", looksLike: "White and yellow middles not done yet", goal: "Make the white middle (bottom), then the yellow one opposite it (top).", tips: [odd ? "White first, on the bottom; then yellow on top. Make bars of three and drop them in, around the fixed middle piece." : "White first, on the bottom; then yellow on top. Make bars of two and drop them in."] },
+      cross("cross3", "Three white cross edges", "White and yellow middles done; the white cross isn't", odd ? "Pair three white edges (both outer halves to the edge's middle piece) and put them in the cross on the bottom, leaving the front one for later." : "Pair three white edges and put them in the cross on the bottom, leaving the front one for later.", "the white and yellow middles"),
       centresLast,
       cross("cross4", "The last cross edge", "All six middles and three cross edges done", "Pair the last white edge and drop it into the gap at the front.", "all the middles"),
-      edges, f2l, parity(4),
+      edges, f2l, ...(odd ? [] : [parity(4)]),
     ],
   };
 }
-export const cube4yau = yau4();
+export const cube4yau = yau(4), cube5yau = yau(5);
 // each Yau stage's own picture: its first case (the moves undone from a solved cube)
-for (const st of cube4yau.stages) if (!st.picture.setup && st.cases) st.picture.setup = invertAlgN(st.cases[0].algs[0]);
+for (const y of [cube4yau, cube5yau]) for (const st of y.stages) if (!st.picture.setup && st.cases) st.picture.setup = invertAlgN(st.cases[0].algs[0]);

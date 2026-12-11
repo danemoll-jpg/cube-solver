@@ -1,7 +1,7 @@
 import type { Puzzle } from "./types";
 import { cube3 } from "./cube3";
 import { cube2 } from "./cube2";
-import { cube4, cube4yau, cube5, cube6, cube7 } from "./big";
+import { cube4, cube4yau, cube5, cube5yau, cube6, cube7 } from "./big";
 import { pyraminx } from "./pyraminx";
 import { megaminx } from "./megaminx";
 import { eliteKilominx, gigaminx, masterKilominx, teraminx } from "./minxN";
@@ -31,8 +31,9 @@ export const groupRoute = (id: string) => { const base = Object.keys(METHODS).fi
 /** Other methods for a puzzle (Round 11: Yau for the 4x4), picked with the "Method" switch on its page. */
 export const METHODS: Record<string, { id: string; name: string }[]> = {
   "4x4": [{ id: "4x4", name: "Reduction" }, { id: "4x4yau", name: "Yau" }],
+  "5x5": [{ id: "5x5", name: "Reduction" }, { id: "5x5yau", name: "Yau" }],
 };
-const ALT: Puzzle[] = [cube4yau];
+const ALT: Puzzle[] = [cube4yau, cube5yau];
 
 export function findPuzzle(id: string) {
   return PUZZLES.find((p) => p.id === id) ?? HIDDEN.find((p) => p.id === id) ?? ALT.find((p) => p.id === id);

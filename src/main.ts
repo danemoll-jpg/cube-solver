@@ -31,7 +31,7 @@ const SQUARE = new Set(["2x2", "4x4", "5x5"]);
 
 registerSW({ immediate: true });
 /** Shown on the home screen; bump it with every build Dan should check. */
-const VERSION = "5.1";
+const VERSION = "5.2";
 
 const app = document.getElementById("app")!;
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
@@ -138,7 +138,7 @@ function home() {
   ).join("");
   const later = LATER.map((l) => `<div class="tile off" aria-disabled="true">${laterIcon(l.icon)}<span>${esc(l.name)}</span><small>later</small></div>`).join("");
   return `${header("Where was I?")}
-    <main><p class="lead">Which kind of puzzle are you solving?</p><div class="tiles">${groups}${later}</div><p class="version">Version ${VERSION} — Yau for the 4x4</p></main>`;
+    <main><p class="lead">Which kind of puzzle are you solving?</p><div class="tiles">${groups}${later}</div><p class="version">Version ${VERSION} — Yau for the 5x5</p></main>`;
 }
 
 function groupScreen(id: string) {
@@ -172,7 +172,7 @@ function whereAmI(p: Puzzle) {
   // Round 11: Reduction / Yau for the 4x4
   const base = Object.keys(METHODS).find((k) => METHODS[k].some((m) => m.id === p.id));
   const methods = base
-    ? `<div class="seg" role="group" aria-label="Method">${METHODS[base].map((m) => `<a role="button" href="#/${m.id}" data-method="${base}:${m.id}" aria-pressed="${m.id === p.id}">${esc(m.name)}<small>${m.id === base ? "the usual way" : "cross early"}</small></a>`).join("")}</div>`
+    ? `<div class="seg" role="group" aria-label="Method">${METHODS[base].map((m) => `<a role="button" href="#/${m.id}/pick" data-method="${base}:${m.id}" aria-pressed="${m.id === p.id}">${esc(m.name)}<small>${m.id === base ? "the usual way" : "cross early"}</small></a>`).join("")}</div>`
     : "";
   const stages = stagesFor(p)
     .map((st) => `<a class="row" href="#/${p.id}/${st.id}">${stagePic(p, st)}<span>${esc(st.looksLike)}<small>${esc(st.label)}</small></span></a>`)
