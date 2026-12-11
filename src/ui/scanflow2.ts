@@ -8,6 +8,7 @@
 //
 // Round 6b: the same screens scan the 4x4 (16 dots). Its middles move, so
 // its sides are known by the same order. `use(pid)` picks the puzzle.
+import { groupRoute } from "../data";
 import { COLOURS, isoSvg, llSvg } from "../cube/draw";
 import { applyAlg, type Face, type State } from "../cube/sim";
 import { isoSvgN } from "../cube/drawN";
@@ -45,7 +46,7 @@ const NAME: Record<Slot2, string> = { top: "Top", front: "Front", right: "Right 
 export function readStart2(header: Header, solvedPic: string): string {
   const last = getRead();
   const again = last ? `<a class="row small" href="#/${P.pid}/check"><span>See what the app read last time<small>${esc(new Date(last.at).toLocaleString([], { weekday: "short", hour: "2-digit", minute: "2-digit" }))}</small></span></a>` : "";
-  return `${header(`${P.pid} cube`, "/")}<main>
+  return `${header(`${P.pid} cube`, groupRoute(P.pid))}<main>
     <div class="hero">${solvedPic}
       <p class="lead">Show me each side of your ${P.pid}, one at a time, and I'll show you the next step.</p>
       <a class="btn big" href="#/${P.pid}/scan/new">📷 Show me your cube</a>

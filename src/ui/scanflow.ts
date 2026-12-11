@@ -4,6 +4,7 @@
 // still need and all nine dots hold steady for about half a second, it
 // captures by itself (buzz + flash). Yellow first, then the four sides in
 // any order. Then "Is this your cube?" and straight on to the step.
+import { groupRoute } from "../data";
 import { isoSvg, llSvg, COLOURS } from "../cube/draw";
 import { sendReport } from "./send";
 import { applyAlg, type Face, type State } from "../cube/sim";
@@ -34,7 +35,7 @@ let editing = false;
 export function readStart(header: Header, solvedPic: string, smartButton = ""): string {
   const last = store.getRead();
   const again = last ? `<a class="row small" href="#/3x3/check"><span>See what the app read last time<small>${esc(when(last.at))}</small></span></a>` : "";
-  return `${header("3x3 cube", "/")}<main>
+  return `${header("3x3 cube", groupRoute("3x3"))}<main>
     <div class="hero">${solvedPic}
       <p class="lead">Show me each side of your cube, one at a time, and I'll show you the next step.</p>
       <a class="btn big" href="#/3x3/scan/new">📷 Show me your cube</a>

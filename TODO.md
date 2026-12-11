@@ -7,6 +7,12 @@ step and its algorithm(s)** for *his* method. Not a full solver.
 
 
 
+## Round 11 — grouped home screen, 5x5 scan, Yau (versions 4.9 →)
+Dan (2026-12-11): "go ahead and do the 5x5 and yau. Also, on the main screen instead of listing every cube, can we group it by type then you drill down to see the options?"
+1. [x] Home screen by kind (v4.9): Cubes, Megaminx family, Pyraminx, Square-1 and Square-2; each tile a picture and how many puzzles; tap for the list (`#/g/<id>`, `GROUPS` in `src/data/index.ts`). Back from a puzzle goes to its group; pins and the smart cube are unchanged. Built, not confirmed on device.
+2. [ ] 5x5 camera scan (6x6/7x7 only if the same code is reliable): same straight-on auto-capture, 25 dots, sides by their fixed middles; finds the step (middles, edges, 3x3 stage). Fake scans in tests with accuracy printed; never confidently wrong.
+3. [ ] Yau for the 4x4, beside Reduction (a "Method: Reduction / Yau" switch, Reduction stays the default): two opposite middles, three cross edges, last four middles, last cross edge, edge pairing, then the 3x3 steps with parity. Every alg checked on the simulator. Then the 5x5 Yau if it is straightforward.
+
 ## Round 10 — Square-1, then Square-2 (versions 4.7, 4.8)
 Dan learned the Square-1 from Tingman's "HOW TO SOLVE A SQUARE-1 (Explained As Clearly As Possible!)" (youtu.be/xITr2WFqado; read as text only: its step list and moves). Dan said yes to the Square-2 too.
 1. [x] Square-1 simulator `src/cube/sq1.ts` (24 wedges + the middle's flip), tested equal to cubing.js's Square-1 for random legal algs; colours = cubing.js's (red front, so pictures and animation agree). Pictures `src/cube/drawSq1.ts`: top from above, bottom seen through the top (front at the bottom of both), the cut dashed, the middle layer as a bar.

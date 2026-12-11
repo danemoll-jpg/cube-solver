@@ -18,6 +18,16 @@ export const HIDDEN: Puzzle[] = [pyraminx4, pyraminx6, pyraminx7];
 export const LATER: { name: string; icon: string }[] = [
 ];
 
+/** The home screen's groups (Dan, 2026-12-11: "group it by type then you drill down"). */
+export const GROUPS: { id: string; name: string; puzzles: Puzzle[] }[] = [
+  { id: "cubes", name: "Cubes", puzzles: [cube2, cube3, cube4, cube5, cube6, cube7] },
+  { id: "minx", name: "Megaminx family", puzzles: [megaminx, masterKilominx, gigaminx, eliteKilominx, teraminx] },
+  { id: "pyra", name: "Pyraminx", puzzles: [pyraminx, pyraminx5] },
+  { id: "square", name: "Square-1 and Square-2", puzzles: [square1, square2] },
+];
+/** Where a puzzle's Back goes: its group on the home screen. */
+export const groupRoute = (id: string) => { const g = GROUPS.find((x) => x.puzzles.some((p) => p.id === id)); return g ? `/g/${g.id}` : "/"; };
+
 export function findPuzzle(id: string) {
   return PUZZLES.find((p) => p.id === id) ?? HIDDEN.find((p) => p.id === id);
 }

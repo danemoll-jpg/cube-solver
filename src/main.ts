@@ -11,7 +11,7 @@ import { applyAlgP, caseStateP, solvedP } from "./cube/pyra";
 import { applyAlgN, caseStateN, solvedN, type StateN } from "./cube/simN";
 import { headlights, ollEdgeShape, f2lGroup } from "./cube/ll";
 import { applyAlg, caseState, solved, type State } from "./cube/sim";
-import { findPuzzle, LATER, PUZZLES } from "./data";
+import { findPuzzle, groupRoute, GROUPS, LATER } from "./data";
 import type { AlgCase, Mask, Puzzle, Stage, View } from "./data/types";
 import * as store from "./store";
 import { mountPlayer } from "./ui/player";
@@ -31,7 +31,7 @@ const SQUARE = new Set(["2x2", "4x4"]);
 
 registerSW({ immediate: true });
 /** Shown on the home screen; bump it with every build Dan should check. */
-const VERSION = "4.8";
+const VERSION = "4.9";
 
 const app = document.getElementById("app")!;
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
@@ -131,12 +131,22 @@ function pinnedBanner(route: string) {
 
 // ---------- screens ----------
 function home() {
-  const puzzles = PUZZLES.map(
-    (p) => `<a class="tile" href="#/${p.id}">${solvedPic(p, 84)}<span>${esc(p.name)}</span><small>${esc(p.method)}</small></a>`,
+  // one tile per kind of puzzle (picture of its first puzzle, how many inside); tap to see them
+  const groups = GROUPS.map(
+    (g) => `<a class="tile" href="#/g/${g.id}">${solvedPic(g.puzzles[g.id === "cubes" ? 1 : 0], 84)}<span>${esc(g.name)}</span><small>${g.puzzles.length} puzzles</small></a>`,
   ).join("");
   const later = LATER.map((l) => `<div class="tile off" aria-disabled="true">${laterIcon(l.icon)}<span>${esc(l.name)}</span><small>later</small></div>`).join("");
   return `${header("Where was I?")}
-    <main><p class="lead">Which puzzle are you solving?</p><div class="tiles">${puzzles}${later}</div><p class="version">Version ${VERSION} — Square-2</p></main>`;
+    <main><p class="lead">Which kind of puzzle are you solving?</p><div class="tiles">${groups}${later}</div><p class="version">Version ${VERSION} — puzzles grouped by kind</p></main>`;
+}
+
+function groupScreen(id: string) {
+  const g = GROUPS.find((x) => x.id === id);
+  if (!g) return home();
+  const puzzles = g.puzzles.map(
+    (p) => `<a class="tile" href="#/${p.id}">${solvedPic(p, 84)}<span>${esc(p.name)}</span><small>${esc(p.method)}</small></a>`,
+  ).join("");
+  return `${header(g.name, "/")}<main><p class="lead">Which one?</p><div class="tiles">${puzzles}</div></main>`;
 }
 
 function laterIcon(kind: string) {
@@ -161,7 +171,7 @@ function whereAmI(p: Puzzle) {
   const stages = stagesFor(p)
     .map((st) => `<a class="row" href="#/${p.id}/${st.id}">${stagePic(p, st)}<span>${esc(st.looksLike)}<small>${esc(st.label)}</small></span></a>`)
     .join("");
-  return `${header(p.name, SCANS.has(p.id) ? `/${p.id}` : "/", route)}<main>${pinnedBanner(route)}
+  return `${header(p.name, SCANS.has(p.id) ? `/${p.id}` : groupRoute(p.id), route)}<main>${pinnedBanner(route)}
     <p class="lead">Which picture looks most like your cube?</p><div class="rows">${stages}</div>${toggle}</main>`;
 }
 
@@ -267,7 +277,8 @@ function render() {
   if (p && p.size > 3 && p.shape !== "pyraminx") store.setBigFrom(p.id);
   else if (!p || p.id === "2x2") store.setBigFrom(null);
   let html: string;
-  if (!p) html = home();
+  if (pid === "g") html = groupScreen(sid ?? "");
+  else if (!p) html = home();
   else if (p.id === "3x3" && !sid) html = flow.readStart(header, isoSvg(solved(), 3, "full", "top", 120), smart.startButton());
   else if (scan) {
     html = flow.scanScreen(header, kind);
