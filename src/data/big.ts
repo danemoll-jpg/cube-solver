@@ -7,6 +7,7 @@
 // 2R = only the second layer (an inner slice). Every alg here is checked by
 // our big-cube simulator (src/cube/simN.ts) in npm test — see big.test.ts
 // for what each one is checked to do.
+import { invertAlgN } from "../cube/simN";
 import type { AlgCase, Puzzle, Stage } from "./types";
 
 /** Swaps the two halves of the front-top edge at depth k (one "flipped" edge): pure, checked on 4x4–7x7. */
@@ -35,7 +36,7 @@ function centres(): Stage {
     ],
     tips: [
       "White middle first, on the bottom; then yellow on top. Make bars of two (or three) and drop them in.",
-      "For the last four middles, keep white and yellow where they are: only turn the top and use Rw moves.",
+      "For the last four middles, tip the cube so white and yellow are on the left and right (not top and bottom): then Rw U Rw' drops a bar from the top into the front without breaking them (checked on the simulator).",
       "Check the colour order of the four side middles: green, orange, blue, red going round (yellow on top).",
     ],
   };
@@ -166,3 +167,80 @@ export function bigCube(N: 4 | 5 | 6 | 7): Puzzle {
 }
 
 export const cube4 = bigCube(4), cube5 = bigCube(5), cube6 = bigCube(6), cube7 = bigCube(7);
+
+// ---------- Yau (Round 11; Dan: "go ahead and do the 5x5 and yau") ----------
+// The 4x4 the Yau way: white and yellow middles, three white cross edges,
+// the last four middles, the last cross edge, pair the other eight edges
+// (keeping the cross), then the 3x3 steps from the first two layers on, with
+// parity. Reduction stays the default; a switch on the 4x4 page picks.
+// Every alg is checked in big.test.ts to keep what's already done (the cross
+// on the bottom, the middles).
+/** Tip the cube so white (with the cross) is on the right, do the moves, tip it back. */
+const onRight = (a: string) => `z' ${a} z`;
+const YAU_PAIR = "Uw' R U' R' Uw", YAU_FLIP = "R U R' F R' F' R", YAU_LAST2 = "Uw R U R' F R' F' R Uw'";
+export function yau4(): Puzzle {
+  const cross = (id: string, title: string, looksLike: string, goal: string, n: string): Stage => ({
+    id, label: "Cross", title, looksLike, goal,
+    picture: { setup: "", view: "bottom", mask: "edges" },
+    modes: ["full"], caseView: "bottom", caseMask: "edges",
+    ask: "The pictures show the cube from below (white side up, front still at the front). Which is like yours?",
+    cases: [
+      { id: `${id}-pair`, label: "Cross · Pair a white edge", hint: `The two halves of a white edge sit in the middle layer, front left and front right, lined up: these moves pair them (and keep ${n}).`, algs: [YAU_PAIR] },
+      { id: `${id}-drop`, label: "Cross · Drop it in", hint: "A finished white edge is on top at the front, right above the gap in the cross: turn the front twice.", algs: ["F2"] },
+    ],
+    tips: ["Keep white on the bottom. Put each white edge next to the ones already in the cross so their side colours will line up with the middles later."],
+  });
+  const centresLast: Stage = {
+    id: "centres4", label: "Centres", title: "The last four middles",
+    looksLike: "White and yellow middles and three cross edges done; four middles to go",
+    goal: "Build the four side middles without breaking white, yellow or the three cross edges.",
+    picture: { setup: "", view: "iso", mask: "centres" },
+    modes: ["full"], caseView: "iso", caseMask: "centres",
+    ask: "Hold it with white on the bottom and the gap in the cross at the front. Which picture is it like?",
+    cases: [
+      { id: "y-bar-top", label: "Middles · Bar from the top", hint: "Tip the cube so white is on the right (the moves start with that turn, z'), drop the bar from the top into the front, tip it back.", algs: [onRight("Rw U Rw'")] },
+      { id: "y-bar-back", label: "Middles · Bar from the far side", hint: "As before, but the bar is on the far side of the top.", algs: [onRight("Rw U2 Rw'")] },
+      { id: "y-bar-flip", label: "Middles · Bar the wrong way", hint: "As before, but the bar on top points the other way.", algs: [onRight("Rw U' Rw'")] },
+    ],
+    tips: ["With white on the right, Rw moves never touch the cross edges or the white and yellow middles (checked on the simulator).", "Order going round (yellow on top): green, orange, blue, red."],
+  };
+  const edges: Stage = {
+    id: "edges", label: "Edges", title: "Pair the other eight edges",
+    looksLike: "Middles and the white cross done; the other edges aren't paired",
+    goal: "Pair the eight edges that aren't in the cross, keeping the cross on the bottom: three, then two, then three (3-2-3).",
+    picture: { setup: `${YAU_PAIR} ${YAU_LAST2}`, view: "iso", mask: "edges" },
+    modes: ["full"], caseView: "iso", caseMask: "edges",
+    ask: "Which picture is most like your cube? Tap it.",
+    cases: [
+      { id: "y-slice", label: "Edges · Slice, flip, slice", hint: "Two halves of the same edge at the front left and front right of the middle layer, lined up: pair them.", algs: [YAU_PAIR] },
+      { id: "y-flip-pair", label: "Edges · Flip a finished pair out", hint: "Bring an unfinished edge to the front right first: this swaps a finished pair into its place.", algs: [YAU_FLIP] },
+      { id: "y-last-two", label: "Edges · Last two edges", hint: "Only two edges left: put them at the front right and back right of the middle layer.", algs: [YAU_LAST2] },
+    ],
+    tips: ["All these moves keep the white cross and the middles (checked).", "Odd one left with its halves flipped? Carry on: it shows up as OLL parity on the yellow top."],
+  };
+  const f2l: Stage = {
+    id: "solve3", label: "3x3 stage", title: "Solve it like a 3x3 (cross done)",
+    looksLike: "Middles, edges and the white cross done",
+    goal: "The white cross is done: carry on with the first two layers, then the yellow top and the last step. Turn only the outer layers.",
+    picture: { setup: "R U R' U' F' U F", view: "iso", mask: "full" },
+    modes: ["full"],
+    link: { route: "/3x3/pick", text: "Open the 3x3 steps" },
+    tips: ["Turn only the outer layers (R, U, F…), never the inner ones, or the pairs break.", "Parity can still show up on the yellow top or at the very end: see the next step."],
+  };
+  return {
+    id: "4x4yau", name: "4x4 cube (Yau)", twisty: "4x4x4", size: 4,
+    method: "Yau: middles, cross, middles, edges, 3x3",
+    hasTwoLook: false,
+    finish: "Solved! If the top is off by a turn, turn it until the sides line up.",
+    stages: [
+      { ...centres(), id: "centres2", title: "White and yellow middles", looksLike: "White and yellow middles not done yet", goal: "Make the white middle (bottom), then the yellow one opposite it (top).", tips: ["White first, on the bottom; then yellow on top. Make bars of two and drop them in."] },
+      cross("cross3", "Three white cross edges", "White and yellow middles done; the white cross isn't", "Pair three white edges and put them in the cross on the bottom, leaving the front one for later.", "the white and yellow middles"),
+      centresLast,
+      cross("cross4", "The last cross edge", "All six middles and three cross edges done", "Pair the last white edge and drop it into the gap at the front.", "all the middles"),
+      edges, f2l, parity(4),
+    ],
+  };
+}
+export const cube4yau = yau4();
+// each Yau stage's own picture: its first case (the moves undone from a solved cube)
+for (const st of cube4yau.stages) if (!st.picture.setup && st.cases) st.picture.setup = invertAlgN(st.cases[0].algs[0]);

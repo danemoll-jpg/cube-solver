@@ -11,7 +11,7 @@ import { applyAlgP, caseStateP, solvedP } from "./cube/pyra";
 import { applyAlgN, caseStateN, solvedN, type StateN } from "./cube/simN";
 import { headlights, ollEdgeShape, f2lGroup } from "./cube/ll";
 import { applyAlg, caseState, solved, type State } from "./cube/sim";
-import { findPuzzle, groupRoute, GROUPS, LATER } from "./data";
+import { findPuzzle, groupRoute, GROUPS, LATER, METHODS } from "./data";
 import type { AlgCase, Mask, Puzzle, Stage, View } from "./data/types";
 import * as store from "./store";
 import { mountPlayer } from "./ui/player";
@@ -31,7 +31,7 @@ const SQUARE = new Set(["2x2", "4x4", "5x5"]);
 
 registerSW({ immediate: true });
 /** Shown on the home screen; bump it with every build Dan should check. */
-const VERSION = "5.0";
+const VERSION = "5.1";
 
 const app = document.getElementById("app")!;
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
@@ -51,6 +51,7 @@ function draw(p: Puzzle, s: State, view: View, mask: Mask, px: number) {
 }
 /** Big cubes (4x4–7x7): drawn from the big-cube simulator. */
 function drawBig(p: Puzzle, s: StateN, view: View, mask: Mask, px: number) {
+  if (view === "bottom") return isoSvgN(applyAlgN(s, "z2", p.size), p.size, mask as MaskN, px); // turned over, front still at the front
   return view === "ll" ? llSvgN(s, p.size, mask as MaskN, px) : isoSvgN(s, p.size, mask as MaskN, px);
 }
 const stagePic = (p: Puzzle, st: Stage, px = 96) =>
@@ -137,14 +138,14 @@ function home() {
   ).join("");
   const later = LATER.map((l) => `<div class="tile off" aria-disabled="true">${laterIcon(l.icon)}<span>${esc(l.name)}</span><small>later</small></div>`).join("");
   return `${header("Where was I?")}
-    <main><p class="lead">Which kind of puzzle are you solving?</p><div class="tiles">${groups}${later}</div><p class="version">Version ${VERSION} — 5x5 camera scan</p></main>`;
+    <main><p class="lead">Which kind of puzzle are you solving?</p><div class="tiles">${groups}${later}</div><p class="version">Version ${VERSION} — Yau for the 4x4</p></main>`;
 }
 
 function groupScreen(id: string) {
   const g = GROUPS.find((x) => x.id === id);
   if (!g) return home();
   const puzzles = g.puzzles.map(
-    (p) => `<a class="tile" href="#/${p.id}">${solvedPic(p, 84)}<span>${esc(p.name)}</span><small>${esc(p.method)}</small></a>`,
+    (p) => { const m = findPuzzle(store.getMethod(p.id)) ?? p; return `<a class="tile" href="#/${m.id}">${solvedPic(p, 84)}<span>${esc(p.name)}</span><small>${esc(m.method)}</small></a>`; },
   ).join("");
   return `${header(g.name, "/")}<main><p class="lead">Which one?</p><div class="tiles">${puzzles}</div></main>`;
 }
@@ -168,11 +169,16 @@ function whereAmI(p: Puzzle) {
         <button type="button" data-mode="full" aria-pressed="${mode === "full"}">Top in one go<small>more moves to remember</small></button>
         <button type="button" data-mode="2look" aria-pressed="${mode === "2look"}">Top in two goes<small>fewer moves to remember</small></button></div>`
     : "";
+  // Round 11: Reduction / Yau for the 4x4
+  const base = Object.keys(METHODS).find((k) => METHODS[k].some((m) => m.id === p.id));
+  const methods = base
+    ? `<div class="seg" role="group" aria-label="Method">${METHODS[base].map((m) => `<a role="button" href="#/${m.id}" data-method="${base}:${m.id}" aria-pressed="${m.id === p.id}">${esc(m.name)}<small>${m.id === base ? "the usual way" : "cross early"}</small></a>`).join("")}</div>`
+    : "";
   const stages = stagesFor(p)
     .map((st) => `<a class="row" href="#/${p.id}/${st.id}">${stagePic(p, st)}<span>${esc(st.looksLike)}<small>${esc(st.label)}</small></span></a>`)
     .join("");
   return `${header(p.name, SCANS.has(p.id) ? `/${p.id}` : groupRoute(p.id), route)}<main>${pinnedBanner(route)}
-    <p class="lead">Which picture looks most like your cube?</p><div class="rows">${stages}</div>${toggle}</main>`;
+    ${methods}<p class="lead">Which picture looks most like your cube?</p><div class="rows">${stages}</div>${toggle}</main>`;
 }
 
 function stageScreen(p: Puzzle, st: Stage) {
@@ -334,6 +340,8 @@ app.addEventListener("click", (e) => {
     return;
   }
   if (t.closest("[data-unpin]")) { store.setPin(null); sessionStorage.removeItem("wwi.fromPin"); }
+  const methodBtn = t.closest<HTMLElement>("[data-method]");
+  if (methodBtn) { const [base, id] = methodBtn.dataset.method!.split(":"); store.setMethod(base, id); } // the link then opens it
   const modeBtn = t.closest<HTMLElement>("[data-mode]");
   if (modeBtn) {
     const pid = location.hash.split("/")[1];

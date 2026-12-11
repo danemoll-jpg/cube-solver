@@ -1,7 +1,7 @@
 import type { Puzzle } from "./types";
 import { cube3 } from "./cube3";
 import { cube2 } from "./cube2";
-import { cube4, cube5, cube6, cube7 } from "./big";
+import { cube4, cube4yau, cube5, cube6, cube7 } from "./big";
 import { pyraminx } from "./pyraminx";
 import { megaminx } from "./megaminx";
 import { eliteKilominx, gigaminx, masterKilominx, teraminx } from "./minxN";
@@ -26,8 +26,14 @@ export const GROUPS: { id: string; name: string; puzzles: Puzzle[] }[] = [
   { id: "square", name: "Square-1 and Square-2", puzzles: [square1, square2] },
 ];
 /** Where a puzzle's Back goes: its group on the home screen. */
-export const groupRoute = (id: string) => { const g = GROUPS.find((x) => x.puzzles.some((p) => p.id === id)); return g ? `/g/${g.id}` : "/"; };
+export const groupRoute = (id: string) => { const base = Object.keys(METHODS).find((k) => METHODS[k].some((m) => m.id === id)) ?? id; const g = GROUPS.find((x) => x.puzzles.some((p) => p.id === base)); return g ? `/g/${g.id}` : "/"; };
+
+/** Other methods for a puzzle (Round 11: Yau for the 4x4), picked with the "Method" switch on its page. */
+export const METHODS: Record<string, { id: string; name: string }[]> = {
+  "4x4": [{ id: "4x4", name: "Reduction" }, { id: "4x4yau", name: "Yau" }],
+};
+const ALT: Puzzle[] = [cube4yau];
 
 export function findPuzzle(id: string) {
-  return PUZZLES.find((p) => p.id === id) ?? HIDDEN.find((p) => p.id === id);
+  return PUZZLES.find((p) => p.id === id) ?? HIDDEN.find((p) => p.id === id) ?? ALT.find((p) => p.id === id);
 }

@@ -27,6 +27,9 @@ export const getMine = (caseKey: string) => get<string[]>(`mine.${caseKey}`, [])
 export const setMine = (caseKey: string, algs: string[]) => set(`mine.${caseKey}`, algs.length ? algs : null);
 
 export type Mode = "full" | "2look";
+/** Which method a puzzle is solved with (Round 11: "4x4" → "4x4" reduction or "4x4yau"). */
+export const getMethod = (puzzle: string) => get<string>(`method.${puzzle}`, puzzle);
+export const setMethod = (puzzle: string, id: string) => set(`method.${puzzle}`, id);
 export const getMode = (puzzle: string) => get<Mode>(`mode.${puzzle}`, "full");
 export const setMode = (puzzle: string, m: Mode) => set(`mode.${puzzle}`, m);
 
