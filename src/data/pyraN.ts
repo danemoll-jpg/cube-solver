@@ -14,6 +14,7 @@
 // right, back). ' = the other way. A turn is clockwise looking at that
 // corner from outside. Colours: front green, left red, right blue, bottom
 // yellow.
+import { invertAlgP } from "../cube/pyra";
 import type { AlgCase, Puzzle, Stage } from "./types";
 
 /** Middle-edge 2-flip (4 layers), from two 3-cycles; checked in pyraN.test.ts. */
@@ -175,7 +176,99 @@ function professor(): Stage[] {
   ];
 }
 
-export function bigPyraminx(N: 4 | 5): Puzzle {
+
+// ---------- 6 and 7 layers: the same order as the 5-layer ----------
+// Each group of pieces has one short "three round" move list (and its undo
+// for the other way round; middle edge pieces also a "two flipped"). The
+// lists below are the only thing to edit; the steps are built from them.
+
+type Group = { name: string; alg: string; flip?: string };
+const BIG: Record<6 | 7, { edges: Group[]; second: Group[]; centres: Group[] }> = {
+  6: {
+    edges: [
+      { name: "Inner edges", alg: "3U 4L 3U' 4L'" },
+      { name: "Outer edges", alg: "2U 5L 2U' 5L'" },
+    ],
+    second: [
+      { name: "Middle 2nd-layer edges", alg: "4U 4L 4U' 4L'", flip: "4U 4L' 4B 4L 4B' 4L 4U' 4L'" },
+      { name: "Outer 2nd-layer edges", alg: "3U 5L 3U' 5L'" },
+    ],
+    centres: [
+      { name: "Centres by the corners", alg: "5U 3L 5U' 5L 5U 3L' 5U' 5L'" },
+      { name: "Centres by the edges", alg: "5U 4L 5U' 5L 5U 4L' 5U' 5L'" },
+      { name: "Centres in the middle", alg: "4U 4L 4U' 5L 4U 4L' 4U' 5L'" },
+    ],
+  },
+  7: {
+    edges: [
+      { name: "Inner edges", alg: "4U 4L 4U' 4L'", flip: "4U 4L' 4B 4L 4B' 4L 4U' 4L'" },
+      { name: "Middle edges", alg: "3U 5L 3U' 5L'" },
+      { name: "Outer edges", alg: "2U 6L 2U' 6L'" },
+    ],
+    second: [
+      { name: "Inner 2nd-layer edges", alg: "4U 5L 4U' 5L'" },
+      { name: "Outer 2nd-layer edges", alg: "3U 6L 3U' 6L'" },
+    ],
+    centres: [
+      { name: "Centres by the corners", alg: "6U 3L 6U' 6L 6U 3L' 6U' 6L'" },
+      { name: "Centres by the edges", alg: "6U 4L 6U' 6L 6U 4L' 6U' 6L'" },
+      { name: "Centres between (A)", alg: "4U 5L 4U' 6L 4U 5L' 4U' 6L'" },
+      { name: "Centres between (B)", alg: "5U 4L 5U' 6L 5U 4L' 5U' 6L'" },
+      { name: "Centres round the middle", alg: "5U 5L 5U' 6L 5U 5L' 5U' 6L'" },
+    ],
+  },
+};
+
+const slug = (t: string) => t.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+function groupCases(gs: Group[]): AlgCase[] {
+  return gs.flatMap((g) => [
+    { id: `${slug(g.name)}-round-a`, label: `${g.name} · Three round`, hint: `Three of these pieces go round (${g.name.toLowerCase()}).`, algs: [g.alg] },
+    { id: `${slug(g.name)}-round-b`, label: `${g.name} · Three round, other way`, hint: "The same three, the other way round.", algs: [invertAlgP(g.alg)] },
+    ...(g.flip ? [{ id: `${slug(g.name)}-flip`, label: `${g.name} · Two flipped (looks like parity)`, hint: "Two of these pieces are in their place but flipped. It looks like the parity on big cubes, but it's just this one move list.", algs: [g.flip] }] : []),
+  ]);
+}
+
+function sideCentres(N: number): Stage {
+  const k = Math.round((2 * N + 1) / 3); // the layer that holds the very middle triangle of each side
+  return {
+    id: "side-centres", label: "Side centres", title: "The centre of each side",
+    looksLike: "Middles done; the single triangle in the very middle of some sides is the wrong colour",
+    goal: "Get the triangle in the very middle of each side to match its side.",
+    picture: { setup: `${k}U`, view: "iso", mask: "full" }, modes: ["full"], caseMask: "full",
+    ask: "Find the side whose middle triangle is right (if any) and hold it at the bottom. Which picture is it like?",
+    tips: [`Only the ${k}th layer from a corner moves these, three at a time. Other pieces get mixed up now — that's fine, they all come next.`],
+    cases: [
+      { id: "side-centres-right", label: "Side centres · Three round (right)", hint: `The bottom one is right; the other three go round. Turn the ${k}th layer from the top once.`, algs: [`${k}U`] },
+      { id: "side-centres-left", label: "Side centres · Three round (left)", hint: "As before, the other way.", algs: [`${k}U'`] },
+      { id: "side-centres-swap", label: "Side centres · Two pairs swapped", hint: "Every one is wrong: two pairs need to swap.", algs: [`${k}U ${k}L'`] },
+    ],
+  };
+}
+
+function bigOrder(N: 6 | 7): Stage[] {
+  const t = BIG[N];
+  return [
+    { ...middles(), looksLike: "The three-colour pieces under the tips don't line up with each other" },
+    ...(N % 2 ? [sideCentres(N)] : []),
+    fullStage("edges", "Edges", "Edges (video parts 1–2)", "Some pieces on the edges are in the wrong place or flipped",
+      "Put the pieces on each edge in place, from the middle of the edge outwards.", ["Pieces next to the middle of an edge never flip in place: if one looks flipped, it's in the wrong place."],
+      groupCases(t.edges)),
+    fullStage("second", "2nd-layer edges", "2nd-layer edges (video part 3)", "Edges done; some two-colour pieces inside the sides are wrong",
+      "Put the two-colour pieces that sit inside the sides in place, three at a time.", ["These moves may mix up the one-colour centre triangles — those come last."],
+      groupCases(t.second)),
+    fullStage("centres", "Centres", "Centres (video parts 7–14)", "Everything else done; some one-colour triangles are wrong",
+      "Put the one-colour triangles in place, three at a time.", [],
+      groupCases(t.centres)),
+    { ...tips(), title: "Turn the tips (video part 6)", looksLike: "Everything solved except the little tips", picture: { setup: "1U 1R' 1B", view: "iso", mask: "full" }, caseMask: "full" },
+  ];
+}
+
+export function bigPyraminx(N: 4 | 5 | 6 | 7): Puzzle {
+  if (N === 6 || N === 7) return {
+    id: `pyraminx${N}`, name: `Pyraminx ${N} layers`, twisty: "pyraminx", shape: "pyraminx", size: N,
+    method: "Middles, edges, centres (like Dan's 5-layer videos)", hasTwoLook: false, finish: "Solved! 🎉",
+    stages: bigOrder(N),
+  };
   if (N === 5) return {
     id: "pyraminx5", name: "Pyraminx 5 layers", twisty: "pyraminx", shape: "pyraminx", size: 5,
     method: "Middles, edges, centres (Dan's videos)", hasTwoLook: false, finish: "Solved! 🎉",
@@ -196,3 +289,5 @@ export function bigPyraminx(N: 4 | 5): Puzzle {
 
 export const pyraminx4 = bigPyraminx(4);
 export const pyraminx5 = bigPyraminx(5);
+export const pyraminx6 = bigPyraminx(6);
+export const pyraminx7 = bigPyraminx(7);

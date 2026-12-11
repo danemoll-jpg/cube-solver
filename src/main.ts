@@ -27,7 +27,7 @@ const SQUARE = new Set(["2x2", "4x4"]);
 
 registerSW({ immediate: true });
 /** Shown on the home screen; bump it with every build Dan should check. */
-const VERSION = "3.7";
+const VERSION = "3.8";
 
 const app = document.getElementById("app")!;
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
@@ -124,7 +124,7 @@ function home() {
   ).join("");
   const later = LATER.map((l) => `<div class="tile off" aria-disabled="true">${laterIcon(l.icon)}<span>${esc(l.name)}</span><small>later</small></div>`).join("");
   return `${header("Where was I?")}
-    <main><p class="lead">Which puzzle are you solving?</p><div class="tiles">${puzzles}${later}</div><p class="version">Version ${VERSION} — Pyraminx 5 layers</p></main>`;
+    <main><p class="lead">Which puzzle are you solving?</p><div class="tiles">${puzzles}${later}</div><p class="version">Version ${VERSION} — Pyraminx 6 layers</p></main>`;
 }
 
 function laterIcon(kind: string) {

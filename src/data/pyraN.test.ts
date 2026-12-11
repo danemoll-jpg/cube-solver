@@ -2,7 +2,7 @@
 // about, checked sticker by sticker with our simulator.
 import { describe, expect, it } from "vitest";
 import { applyAlgP, caseStateP, changedP, kindP, parseAlgP, pieceOfP, solvedP } from "../cube/pyra";
-import { pyraminx4, pyraminx5 } from "./pyraN";
+import { pyraminx4, pyraminx5, pyraminx6, pyraminx7 } from "./pyraN";
 
 const sortedPiece = (pos: [number, number, number], N: number) => [...pieceOfP(pos, N)].sort().join("");
 
@@ -91,5 +91,65 @@ describe("5-layer pyraminx (Dan's video order)", () => {
         } else expect(pieces.size, c.id).toBe(c.id.includes("swap") ? 4 : 3);
       }
     }
+  });
+});
+
+for (const p of [pyraminx6, pyraminx7]) describe(`${p.size}-layer pyraminx`, () => {
+  const N = p.size;
+  const sideOf = (pc: string) => pc.split("").filter((x) => x === String(N)).length; // 3 middle, 2 edge, 1 centre
+  const pairSum = (s: string) => s.split("").map(Number).filter((x) => x !== N).reduce((a, b) => a + b, 0);
+  const moved = (a: string) => changedP(applyAlgP(solvedP(N), a, N)).map((k) => ({ kind: kindP(k.pos, N), piece: sortedPiece(k.pos, N), id: pieceOfP(k.pos, N), k }));
+  it("steps in the videos' order", () => {
+    expect(p.stages.map((s) => s.id)).toEqual(["middles", ...(N % 2 ? ["side-centres"] : []), "edges", "second", "centres", "tips"]);
+  });
+  it("every alg reads, undoes, and moves only its own group (3 round, or 2 flipped in place)", () => {
+    for (const st of p.stages) {
+      const keys = st.cases!.map((c) => changedP(caseStateP(c.algs[0], N)).map((k) => k.pos.join() + k.side + k.home).sort().join(";"));
+      expect(new Set(keys).size, st.id).toBe(keys.length);
+      for (const c of st.cases!) for (const a of c.algs) {
+        expect(() => parseAlgP(a, N)).not.toThrow();
+        expect(changedP(applyAlgP(caseStateP(a, N), a, N))).toEqual([]);
+        const m = moved(a);
+        expect(m.length, c.id).toBeGreaterThan(0);
+        if (st.id === "middles") { for (const x of m) expect(x.kind).not.toBe("centre"); continue; }
+        if (st.id === "side-centres") { for (const x of m) expect(["tip", "middle"]).not.toContain(x.kind); continue; }
+        if (st.id === "tips") { for (const x of m) expect(x.kind).toBe("tip"); continue; }
+        const want = st.id === "centres" ? "centre" : "edge";
+        const main = m.filter((x) => x.kind === want);
+        const kinds = new Set(main.map((x) => x.piece));
+        expect(kinds.size, `${c.id} moves one group`).toBe(1);
+        const kind = [...kinds][0];
+        if (st.id === "edges") expect(pairSum(kind), c.id).toBe(N + 1); // on the pyramid's edge
+        if (st.id === "second") expect(pairSum(kind), c.id).toBeGreaterThan(N + 1);
+        for (const x of m) expect(x.kind === want || (st.id === "second" && x.kind === "centre"), `${c.id} moved a ${x.kind}`).toBe(true);
+        const pieces = new Set(main.map((x) => x.id));
+        if (c.id.endsWith("-flip")) {
+          expect(pieces.size).toBe(2);
+          for (const x of main) expect(main.some((y) => y.id === x.id && y.k.side === x.k.home && y.k.home === x.k.side)).toBe(true);
+        } else expect(pieces.size, c.id).toBe(3);
+      }
+    }
+  });
+  it("with outer-layer setups the moves reach every piece (each group of pieces is covered)", () => {
+    const S = solvedP(N);
+    const inv = (a: string) => a.split(" ").filter(Boolean).reverse().map((m) => (m.endsWith("'") ? m.slice(0, -1) : m + "'")).join(" ");
+    const outer = ["U", "U'", "L", "L'", "R", "R'", "B", "B'"];
+    const setups = ["", ...outer, ...outer.flatMap((a) => outer.filter((b) => b[0] !== a[0]).map((b) => `${a} ${b}`))];
+    // pieces that can be swapped by turning are one "orbit": every orbit of edges/centres must be joined up by our moves
+    const pieces = [...new Set(S.map((k) => pieceOfP(k.pos, N)))].filter((x) => sideOf(x) < 3 && !(sideOf(x) === 1 && new Set(x.replace(String(N), "")).size === 1));
+    const orbit = new Map(pieces.map((x) => [x, x])), linked = new Map(pieces.map((x) => [x, x]));
+    const find = (m: Map<string, string>, x: string): string => (m.get(x) === x ? x : find(m, m.get(x)!));
+    const join = (m: Map<string, string>, a: string, b: string) => m.set(find(m, a), find(m, b));
+    for (let k = 1; k < N; k++) for (const C of ["U", "L", "R", "B"]) {
+      const t = applyAlgP(S, `${k}${C}`, N);
+      t.forEach((x, i) => { const a = pieceOfP(S[i].pos, N), b = pieceOfP(x.pos, N); if (orbit.has(a) && orbit.has(b)) join(orbit, a, b); });
+    }
+    const algs = p.stages.filter((s) => ["edges", "second", "centres"].includes(s.id)).flatMap((s) => s.cases!.map((c) => [s.id, c.algs[0]] as const));
+    for (const [sid, a] of algs) for (const su of setups) {
+      const want = sid === "centres" ? 1 : 2;
+      const ps = [...new Set(changedP(applyAlgP(S, `${su} ${a} ${inv(su)}`, N)).map((k) => pieceOfP(k.pos, N)).filter((x) => sideOf(x) === want && linked.has(x)))];
+      for (const x of ps) for (const y of ps) if ([...x].sort().join("") === [...y].sort().join("") && find(orbit, x) === find(orbit, y)) join(linked, x, y);
+    }
+    for (const x of pieces) for (const y of pieces) if (find(orbit, x) === find(orbit, y)) expect(find(linked, x), `${x} and ${y}`).toBe(find(linked, y));
   });
 });
