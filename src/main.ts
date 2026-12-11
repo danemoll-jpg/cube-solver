@@ -5,7 +5,7 @@ import { isoSvgN, llSvgN, type MaskN } from "./cube/drawN";
 import { netSvgP, type MaskP } from "./cube/drawP";
 import { netSvgM, type MaskM } from "./cube/drawM";
 import { netSvgSq1, type MaskSq1 } from "./cube/drawSq1";
-import { applySq1, caseStateSq1, solvedSq1 } from "./cube/sq1";
+import { applySq1, applySq2, invertSq1, solvedSq1 } from "./cube/sq1";
 import { applyAlgM, caseStateM, solvedM } from "./cube/minx";
 import { applyAlgP, caseStateP, solvedP } from "./cube/pyra";
 import { applyAlgN, caseStateN, solvedN, type StateN } from "./cube/simN";
@@ -31,14 +31,16 @@ const SQUARE = new Set(["2x2", "4x4"]);
 
 registerSW({ immediate: true });
 /** Shown on the home screen; bump it with every build Dan should check. */
-const VERSION = "4.7";
+const VERSION = "4.8";
 
 const app = document.getElementById("app")!;
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
 
 // ---------- pictures ----------
 const small = (p: Puzzle) => p.size <= 3 && !p.shape?.match(/pyraminx|megaminx|square/);
-const sq1 = (p: Puzzle) => p.shape === "square1";
+const sq1 = (p: Puzzle) => p.shape === "square1" || p.shape === "square2";
+const sq2 = (p: Puzzle) => p.shape === "square2";
+const applySq = (p: Puzzle, alg: string) => (sq2(p) ? applySq2 : applySq1)(solvedSq1(), alg);
 const minx = (p: Puzzle) => p.shape === "megaminx";
 const pyra = (p: Puzzle) => p.shape === "pyraminx";
 function draw(p: Puzzle, s: State, view: View, mask: Mask, px: number) {
@@ -52,21 +54,21 @@ function drawBig(p: Puzzle, s: StateN, view: View, mask: Mask, px: number) {
   return view === "ll" ? llSvgN(s, p.size, mask as MaskN, px) : isoSvgN(s, p.size, mask as MaskN, px);
 }
 const stagePic = (p: Puzzle, st: Stage, px = 96) =>
-  sq1(p) ? netSvgSq1(applySq1(solvedSq1(), st.picture.setup), st.picture.mask as MaskSq1, px * 1.7) :
+  sq1(p) ? netSvgSq1(applySq(p, st.picture.setup), st.picture.mask as MaskSq1, px * 1.7, sq2(p)) :
   minx(p) ? netSvgM(applyAlgM(solvedM(p.twisty), st.picture.setup, p.twisty), st.picture.mask as MaskM, px * 1.7, p.twisty) :
   pyra(p) ? netSvgP(applyAlgP(solvedP(p.size), st.picture.setup, p.size), p.size, st.picture.mask as MaskP, px * 1.15) :
   small(p)
     ? draw(p, applyAlg(solved(), st.picture.setup), st.picture.view, st.picture.mask, px)
     : drawBig(p, applyAlgN(solvedN(p.size), st.picture.setup, p.size), st.picture.view, st.picture.mask, px);
 const casePic = (p: Puzzle, st: Stage, c: AlgCase, px = 96, mask?: Mask) =>
-  sq1(p) ? netSvgSq1(caseStateSq1(c.algs[0]), (mask ?? st.caseMask ?? "full") as MaskSq1, px * 1.7) :
+  sq1(p) ? netSvgSq1(applySq(p, invertSq1(c.algs[0])), (mask ?? st.caseMask ?? "full") as MaskSq1, px * 1.7, sq2(p)) :
   minx(p) ? netSvgM(caseStateM(c.algs[0], p.twisty), (mask ?? st.caseMask ?? "full") as MaskM, px * 1.7, p.twisty) :
   pyra(p) ? netSvgP(caseStateP(c.algs[0], p.size), p.size, (mask ?? st.caseMask ?? "full") as MaskP, px * 1.15) :
   small(p)
     ? draw(p, caseState(c.algs[0]), st.caseView ?? "ll", mask ?? st.caseMask ?? "full", px)
     : drawBig(p, caseStateN(c.algs[0], p.size), st.caseView ?? "ll", mask ?? st.caseMask ?? "full", px);
 /** A solved puzzle, for the home screen. */
-const solvedPic = (p: Puzzle, px: number) => (sq1(p) ? netSvgSq1(solvedSq1(), "full", px * 1.3) : minx(p) ? netSvgM(solvedM(p.twisty), "full", px * 1.3, p.twisty) : pyra(p) ? netSvgP(solvedP(p.size), p.size, "full", px) : small(p) ? isoSvg(solved(), p.size as 2 | 3, "full", "top", px) : isoSvgN(solvedN(p.size), p.size, "full", px));
+const solvedPic = (p: Puzzle, px: number) => (sq1(p) ? netSvgSq1(solvedSq1(), "full", px * 1.3, sq2(p)) : minx(p) ? netSvgM(solvedM(p.twisty), "full", px * 1.3, p.twisty) : pyra(p) ? netSvgP(solvedP(p.size), p.size, "full", px) : small(p) ? isoSvg(solved(), p.size as 2 | 3, "full", "top", px) : isoSvgN(solvedN(p.size), p.size, "full", px));
 
 // ---------- picture groups (the "which shape?" question) ----------
 interface Group { id: string; text: string; mask: Mask; cases: AlgCase[] }
@@ -134,7 +136,7 @@ function home() {
   ).join("");
   const later = LATER.map((l) => `<div class="tile off" aria-disabled="true">${laterIcon(l.icon)}<span>${esc(l.name)}</span><small>later</small></div>`).join("");
   return `${header("Where was I?")}
-    <main><p class="lead">Which puzzle are you solving?</p><div class="tiles">${puzzles}${later}</div><p class="version">Version ${VERSION} — Square-1</p></main>`;
+    <main><p class="lead">Which puzzle are you solving?</p><div class="tiles">${puzzles}${later}</div><p class="version">Version ${VERSION} — Square-2</p></main>`;
 }
 
 function laterIcon(kind: string) {

@@ -6,9 +6,10 @@ import { pyraminx } from "./pyraminx";
 import { megaminx } from "./megaminx";
 import { eliteKilominx, gigaminx, masterKilominx, teraminx } from "./minxN";
 import { square1 } from "./sq1";
+import { square2 } from "./sq2";
 import { pyraminx4, pyraminx5, pyraminx6, pyraminx7 } from "./pyraN";
 
-export const PUZZLES: Puzzle[] = [cube3, cube2, cube4, cube5, cube6, cube7, pyraminx, pyraminx5, megaminx, masterKilominx, gigaminx, eliteKilominx, teraminx, square1];
+export const PUZZLES: Puzzle[] = [cube3, cube2, cube4, cube5, cube6, cube7, pyraminx, pyraminx5, megaminx, masterKilominx, gigaminx, eliteKilominx, teraminx, square1, square2];
 
 /** Built and tested but not on the home screen: Dan doesn't own these (2026-12-11). Their links still open. */
 export const HIDDEN: Puzzle[] = [pyraminx4, pyraminx6, pyraminx7];

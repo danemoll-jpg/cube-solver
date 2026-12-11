@@ -56,8 +56,8 @@ function turn(s: Sq1, a: number, b: number): Sq1 {
   return { w, mid: s.mid };
 }
 
-function slash(s: Sq1): Sq1 {
-  if (!canSlash(s)) throw new Error("Square-1: a corner is across the cut, / is not possible here");
+function slash(s: Sq1, sq2 = false): Sq1 {
+  if (!sq2 && !canSlash(s)) throw new Error("Square-1: a corner is across the cut, / is not possible here");
   const w = s.w.slice();
   for (let k = 0; k < 6; k++) { w[6 + k] = s.w[12 + k]; w[12 + k] = s.w[6 + k]; }
   return { w, mid: (1 - s.mid) as 0 | 1 };
@@ -77,6 +77,16 @@ export function applySq1(s: Sq1, alg: string): Sq1 {
   for (const m of parseSq1(alg)) s = m[0] === "/" ? slash(s) : turn(s, m[1], m[2]);
   return s;
 }
+
+// Square-2 (Round 10): the same puzzle with every corner cut in half, so each
+// 30° wedge is its own piece (one side colour) and "/" is always possible.
+// Same wedge numbers and colours as the Square-1 above; a corner half is just
+// a piece now.
+export function applySq2(s: Sq1, alg: string): Sq1 {
+  for (const m of parseSq1(alg)) s = m[0] === "/" ? slash(s, true) : turn(s, m[1], m[2]);
+  return s;
+}
+export const caseStateSq2 = (alg: string) => applySq2(solvedSq1(), invertSq1(alg));
 
 /** The moves done backwards. */
 export function invertSq1(alg: string): string {
