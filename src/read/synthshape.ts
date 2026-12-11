@@ -23,7 +23,7 @@ const grow = (poly: Pt[], k: number): Pt[] => { const c = centroid(poly); return
 
 /** colours: one per cell of the layout (as the camera should see them). */
 export function renderShape(L: Layout, colours: RGB[], R: () => number, o: { scene: Scene; gap?: number; truth?: { cx: number; cy: number; size: number; rot: number } }): Img {
-  const S = SHAPE_SIZE, img = new Uint8ClampedArray(S * S * 4);
+  const S = L.px ?? SHAPE_SIZE, img = new Uint8ClampedArray(S * S * 4);
   const off = o.scene === "offset";
   const size = S * SHAPE_GUIDE * (off ? 0.84 + R() * 0.32 : 0.93 + R() * 0.14);
   const cx = S / 2 + (R() - 0.5) * S * SHAPE_GUIDE * (off ? 0.3 : 0.08);

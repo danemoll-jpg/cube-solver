@@ -5,6 +5,7 @@ import type { Side } from "../cube/pyra";
 import { findStepP3, findStepPN, layoutP, readPyra, SLOTSP, type ScansP } from "../read/pyraScan";
 import type { Puzzle } from "../data/types";
 import type { ScanDef } from "./scanflowX";
+import { findStepSq1, firstIndexSq, layoutSq, readSq1, SLOTS_SQ, type ColSq, type ReadingSq, type ScansSq, type SlotSq } from "../read/sq1Scan";
 import { cellsPerSide, findStepMega, findStepMinxN, layoutM, readMinx, SLOT_IDS, type ReadingM, type ScansM } from "../read/minxScan";
 
 const PYRA_ASK: Record<string, string> = {
@@ -96,6 +97,41 @@ export function minxDef(p: Puzzle): ScanDef {
       if (f.kind === "solved") return { route: `/${pid}/found`, text: `Your ${p.name.toLowerCase()} is <b>solved</b> 🎉` };
       if (f.kind === "turn-top") return { route: `/${pid}/found`, text: "Everything is done ✓: just <b>turn the grey top</b> until it lines up." };
       return { route: `/${pid}/${f.stage}`, text: MEGA_TEXT[f.stage] ?? "" };
+    },
+  };
+}
+
+// ---------- Square-1 (Round 13): cube shape only ----------
+const SQ_ASK: Record<string, string> = {
+  top: "This works when it's in <b>cube shape</b> (if it isn't, go back and pick your step by picture). Look down on the top, straight on, with a side facing you at the <b>bottom</b> of the picture.",
+  front: "Now show me the <b>side facing you</b>, straight on, top up.",
+  right: "Turn the whole puzzle <b>a quarter turn to the left</b> (top still up). Show me the side facing you.",
+  back: "A quarter to the left again. The side facing you.",
+  left: "A quarter to the left again.",
+  bottom: "One more quarter to the left (the first side faces you again), then <b>tip it backwards</b> (top away from you) until the <b>bottom</b> faces the camera.",
+};
+const SQ_TEXT: Record<string, string> = {
+  "corners-ud": "Your next step: <b>yellow corners up, white down</b>.",
+  "edges-ud": "Corner colours done ✓. Next: <b>yellow edges up, white down</b>.",
+  cp: "Top and bottom colours done ✓. Next: <b>corners into place</b>.",
+  ep: "Corners done ✓. Next: <b>edges into place</b>.",
+  parity: "Corners done ✓. Two edges are swapped: <b>the parity step</b>.",
+  middle: "Everything but the middle is done ✓. Last step: <b>fix the middle layer</b>.",
+};
+export function sq1Def(p: Puzzle): ScanDef {
+  const pid = p.id;
+  return {
+    pid, noun: "square-1", slots: [...SLOTS_SQ],
+    slotName: { top: "Top", front: "Front side", right: "Right side", back: "Back side", left: "Left side", bottom: "Bottom" },
+    layout: (slot) => layoutSq(slot as SlotSq),
+    index: (slot, k) => firstIndexSq(slot as SlotSq) + k,
+    ask: (slot, redo) => (redo ? `Hold it the same way as before for this side. ${SQ_ASK[slot]}` : SQ_ASK[slot]),
+    read: (scans, fixed) => readSq1(scans as ScansSq, fixed as Record<number, ColSq>),
+    palette: { Y: "#f4d03f", W: "#ffffff", R: "#d62828", O: "#f77f00", B: "#1d4ed8", G: "#16a34a" },
+    step: (r) => {
+      const f = findStepSq1((r as ReadingSq).state);
+      if (f.kind === "solved") return { route: `/${pid}/found`, text: "Your square-1 is <b>solved</b> 🎉" };
+      return { route: `/${pid}/${f.stage}`, text: SQ_TEXT[f.stage] ?? "" };
     },
   };
 }

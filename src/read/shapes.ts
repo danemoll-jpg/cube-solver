@@ -19,6 +19,8 @@ export interface Layout {
   r: number;
   /** dark stickers are real colours here (megaminx: dark blue, purple, dark green) */
   darkOk?: boolean;
+  /** size of the square picture to read it from (default SHAPE_SIZE); more pixels for many small stickers */
+  px?: number;
 }
 /** Where the side is in the picture: middle, size of one side unit in pixels, tilt. */
 export interface Place { cx: number; cy: number; size: number; rot: number }
@@ -171,14 +173,18 @@ export function findShape(img: Img, L: Layout, prev?: Place): ShapeRead {
   }
   const D = nom.size;
   const coarse: ShapeRead[] = [];
-  for (const ds of [0.82, 0.94, 1.06, 1.2])
-    for (const dx of [-0.2, -0.1, 0, 0.1, 0.2])
-      for (const dy of [-0.2, -0.1, 0, 0.1, 0.2])
+  // many small stickers (bigger megaminxes) make the score bumpier still: a finer grid and more starts
+  const many = L.cells.length > 20;
+  const offs = many ? [-0.2, -0.15, -0.1, -0.05, 0, 0.05, 0.1, 0.15, 0.2] : [-0.2, -0.1, 0, 0.1, 0.2];
+  const sizes = many ? [0.8, 0.88, 0.96, 1.04, 1.12, 1.2] : [0.82, 0.94, 1.06, 1.2];
+  for (const ds of sizes)
+    for (const dx of offs)
+      for (const dy of offs)
         for (const rot of [-0.12, 0, 0.12]) coarse.push(scorePlace(img, L, { ...nom, cx: nom.cx + dx * D, cy: nom.cy + dy * D, size: nom.size * ds, rot }, nom));
   coarse.sort((x, y) => x.score - y.score);
   // small stickers (a pyraminx's) make the score bumpy: polish the best few, not just one
   let best = coarse[0];
-  for (const start of coarse.slice(0, 6)) { const r = polish(img, L, start, nom); if (r.score < best.score) best = r; }
+  for (const start of coarse.slice(0, many ? 10 : 6)) { const r = polish(img, L, start, nom); if (r.score < best.score) best = r; }
   return best;
 }
 

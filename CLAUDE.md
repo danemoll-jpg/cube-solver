@@ -90,6 +90,9 @@
   Megaminx (v5.7, `src/read/minxScan.ts`, generic over the family): 12 photos, grey half
   then turned over (which side faced you is fitted), colours by each side's fixed middle
   (no scheme assumed); `src/read/scanM.test.ts`; video: `make-shape-video.ts … megaminx`.
+  Gigaminx/Teraminx/Master+Elite Kilominx (v5.8): same reader, white on top, step by
+  `findStepMinxN`; `src/read/scanMN.test.ts`; each photo's exposure fitted (white vs grey);
+  Layout.px = bigger picture for many stickers; `CHECK_SECS=150 npm run scan:check …` (slow lock-on).
 - Smart cube (3x3, `src/smart/`, `src/ui/smart.ts`, Round 3): the cube's
   54-letter string is white-top/red-right; `facelets.ts` turns it into the
   app's cube (z2: white↔yellow, red↔orange). Moves are followed and the step

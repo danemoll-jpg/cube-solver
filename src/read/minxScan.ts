@@ -109,7 +109,7 @@ function slotCells(puzzle: string, s: SlotM): { cells: CellM[]; layout: Layout }
   const th = s.at - fg.nbAngle[s.nb];
   const r = (p: Pt): Pt => { const x = p[0] - fg.centre[0], y = p[1] - fg.centre[1]; return [x * Math.cos(th) - y * Math.sin(th), x * Math.sin(th) + y * Math.cos(th)]; };
   const cells = fg.cells.map((c) => ({ ...c, poly: c.poly.map(r), mid: r(c.mid) }));
-  return { cells, layout: { ...makeLayout(cells.map((c) => c.poly), fg.outline.map(r)), darkOk: true } };
+  return { cells, layout: { ...makeLayout(cells.map((c) => c.poly), fg.outline.map(r)), darkOk: true, px: fg.cells.length > 40 ? 360 : fg.cells.length > 20 ? 280 : undefined } };
 }
 const LAYOUTS = new Map<string, { cells: CellM[]; layout: Layout }>();
 const slotGeo = (puzzle: string, s: SlotM) => {
@@ -159,6 +159,7 @@ export function readMinx(puzzle: string, scans: ScansM, fixed: Record<number, st
     sc.samples.forEach((c, k) => { samples[n * C + k] = c; uneven[n * C + k] = !!sc.uneven?.[k]; maxOf[n * C + k] = mx; });
   });
   const labs = samples.map((c, i) => labOf(c, maxOf[i]));
+  const logY = samples.map((c) => { const l = toLinear(c); return Math.log(Math.max(1e-4, 0.2126 * l[0] + 0.7152 * l[1] + 0.0722 * l[2])); });
   let best: { k: number; total: number; r: Omit<ReadingM, "hypothesis" | "margin"> } | null = null;
   const tried: { total: number; state: string }[] = [];
   for (let k = 0; k < 5; k++) {
@@ -168,11 +169,35 @@ export function readMinx(puzzle: string, scans: ScansM, fixed: Record<number, st
     const refs: Record<string, RGB> = {}, middleRgb: Record<string, RGB> = {};
     slots.forEach((s, n) => { const ci = cellOf[n].findIndex((c) => c.orbit === fixedOrbit); refs[s.face] = labs[n * C + ci]; middleRgb[s.face] = samples[n * C + ci]; });
     const faces = Object.keys(refs);
-    const probs = labs.map((l, i) => {
+    // colour alone (each photo's brightness divided out)
+    const hue = labs.map((l) => faces.map((x) => { const v = dist(l, refs[x]); return Math.exp(-(v * v) / (2 * 9 * 9)) + 1e-9; }));
+    // …but white and grey differ only in brightness. Each photo's brightness (exposure) is worked out from
+    // stickers whose colour is clear and not one of a look-alike pair, plus every photo's own middle; then
+    // each sticker's brightness for its photo is compared with each colour's.
+    const lookAlike = new Set(faces.filter((x) => faces.some((y) => y !== x && dist(refs[x], refs[y]) < 30)));
+    const eq: { i: number; n: number; f: string }[] = [];
+    slots.forEach((s, n) => eq.push({ i: n * C + cellOf[n].findIndex((c) => c.orbit === fixedOrbit), n, f: s.face }));
+    hue.forEach((w, i) => { if (uneven[i]) return; const tot = w.reduce((a, b) => a + b, 0), j = w.indexOf(Math.max(...w)); if (w[j] / tot >= CLEAR_P && !lookAlike.has(faces[j])) eq.push({ i, n: Math.floor(i / C), f: faces[j] }); });
+    const gain = new Array(12).fill(0), bright: Record<string, number> = {};
+    for (let it = 0; it < 8; it++) {
+      const sf: Record<string, [number, number]> = {};
+      for (const e of eq) { const a = (sf[e.f] ??= [0, 0]); a[0] += logY[e.i] - gain[e.n]; a[1]++; }
+      for (const f of faces) bright[f] = sf[f][0] / sf[f][1];
+      const sn = Array.from({ length: 12 }, () => [0, 0]);
+      for (const e of eq) { sn[e.n][0] += logY[e.i] - bright[e.f]; sn[e.n][1]++; }
+      sn.forEach(([a, b], n) => (gain[n] = a / b));
+    }
+    // colours again, now each photo evened out by its worked-out exposure rather than by its brightest sticker
+    // (a photo whose brightest sticker is grey would otherwise make that grey look white)
+    const top = Math.max(...gain.map((g, n) => Math.max(...samples.slice(n * C, n * C + C).map((c) => Math.max(...toLinear(c)) * Math.exp(-g)))));
+    const labs2 = samples.map((c, i) => { const k = Math.exp(-gain[Math.floor(i / C)]) / top, l = toLinear(c); return linToLab([Math.min(1, l[0] * k), Math.min(1, l[1] * k), Math.min(1, l[2] * k)]); });
+    const refs2: Record<string, RGB> = {};
+    eq.slice(0, 12).forEach((e) => (refs2[e.f] = labs2[e.i]));
+    const hue2 = labs2.map((l) => faces.map((x) => { const v = dist(l, refs2[x]); return Math.exp(-(v * v) / (2 * 9 * 9)) + 1e-9; }));
+    const probs = labs.map((_, i) => {
       const f = fixed[i];
       if (f) return Object.fromEntries(faces.map((x) => [x, x === f ? 1 : 0])) as Record<string, number>;
-      const d = faces.map((x) => dist(l, refs[x]));
-      const w = d.map((v) => Math.exp(-(v * v) / (2 * 9 * 9)) + 1e-9);
+      const w = hue2[i].map((h, j) => { const d = logY[i] - gain[Math.floor(i / C)] - bright[faces[j]]; return h * (Math.exp(-(d * d) / (2 * 0.3 * 0.3)) + 1e-6); });
       const tot = w.reduce((a, b) => a + b, 0);
       return Object.fromEntries(faces.map((x, j) => [x, w[j] / tot])) as Record<string, number>;
     });

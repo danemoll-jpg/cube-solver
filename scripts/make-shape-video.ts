@@ -8,7 +8,8 @@ import { applyAlgP, solvedP, type Side } from "../src/cube/pyra";
 import { faceletsP, findStepP3, findStepPN, layoutP, SLOTSP, truthP } from "../src/read/pyraScan";
 import { pyraminx5 } from "../src/data/pyraN";
 import { applyAlgM, caseStateM } from "../src/cube/minx";
-import { cellsPerSide, findStepMega, layoutM, SLOT_IDS, truthM } from "../src/read/minxScan";
+import { cellsPerSide, findStepMega, findStepMinxN, layoutM, SLOT_IDS, truthM } from "../src/read/minxScan";
+import { findPuzzle } from "../src/data";
 import { renderShape } from "../src/read/synthshape";
 import { renderEmpty, rng, type Scene } from "../src/read/synthface";
 import type { Img, RGB } from "../src/read/colour";
@@ -28,6 +29,13 @@ if (pid === "megaminx") {
   expected = f.kind === "stage" ? `/${pid}/${f.stage}` : `/${pid}/found`;
   const hex = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)) as RGB;
   sides = SLOT_IDS.map((id, n) => renderShape(layoutM("megaminx", id), t.fills.slice(n * C, n * C + C).map(hex), R, { scene }));
+} else if (/minx$/.test(pid) && !pid.startsWith("pyra")) {
+  // the bigger ones: the first case of the second step, turned over with the second lower side in front
+  const pz = findPuzzle(pid)!, m = caseStateM(pz.stages[1].cases![0].algs[0], pz.twisty), t = truthM(pz.twisty, m, 1), C = cellsPerSide(pz.twisty);
+  const f = findStepMinxN(pz.twisty, m, pz.stages);
+  expected = f.kind === "stage" ? `/${pid}/${f.stage}` : `/${pid}/found`;
+  const hex = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)) as RGB;
+  sides = SLOT_IDS.map((id, n) => renderShape(layoutM(pz.twisty, id), t.fills.slice(n * C, n * C + C).map(hex), R, { scene }));
 } else {
   const N = pid === "pyraminx5" ? 5 : 3;
   const s = applyAlgP(solvedP(N), N === 3 ? "R U R' U' L' U' L" : "3U 3L 3R' 3L 3R 3L' 3U' 3L'", N), truth = truthP(s, N);
@@ -40,14 +48,15 @@ const FPS = 10, UP = 2;
 const frames: Img[] = [];
 const hold = (img: Img, secs: number) => { for (let i = 0; i < secs * FPS; i++) frames.push(img); };
 hold(renderEmpty(R), 1.5);
-for (const img of sides) { hold(img, 2.5); hold(renderEmpty(R), 0.8); }
-const W = 200 * UP;
+// a bigger megaminx takes longer to lock on (about a second the first time)
+for (const img of sides) { hold(img, img.width > 200 ? 5 : 2.5); hold(renderEmpty(R), 0.8); }
+const W = Math.max(...sides.map((s) => s.width)) > 200 ? Math.max(...sides.map((s) => s.width)) : 200 * UP; // many small stickers: same size as the app reads, no blur from resizing
 const parts: Buffer[] = [Buffer.from(`YUV4MPEG2 W${W} H${W} F${FPS}:1 Ip A1:1 C420jpeg\n`)];
 for (const img of frames) {
   const Y = Buffer.alloc(W * W), U = Buffer.alloc((W / 2) * (W / 2)), V = Buffer.alloc((W / 2) * (W / 2));
   for (let y = 0; y < W; y++)
     for (let x = 0; x < W; x++) {
-      const o = (Math.floor(y / UP) * img.width + Math.floor(x / UP)) * 4;
+      const o = (Math.floor((y * img.width) / W) * img.width + Math.floor((x * img.width) / W)) * 4; // any picture size onto the 400-pixel video
       const r = img.data[o], g = img.data[o + 1], b = img.data[o + 2];
       Y[y * W + x] = Math.max(0, Math.min(255, 0.299 * r + 0.587 * g + 0.114 * b));
       if (x % 2 === 0 && y % 2 === 0) {

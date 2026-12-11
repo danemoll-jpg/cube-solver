@@ -31,7 +31,7 @@ await page.goto(base + `#/${P}/scan/new`);
 const t0 = Date.now();
 let shot = 0;
 const says = new Set();
-while (Date.now() - t0 < 60_000) {
+while (Date.now() - t0 < (+process.env.CHECK_SECS || 60) * 1000) {
   const hash = await page.evaluate(() => location.hash);
   if (hash === `#/${P}/check`) break;
   const say = await page.locator("#say").textContent().catch(() => "");

@@ -74,8 +74,9 @@ function progress(): string {
   }).join("")}</div>`;
 }
 
+const pxOf = (L: Layout) => L.px ?? SHAPE_SIZE;
 function guideSvg(L: Layout): string {
-  const pl = nominalPlace(SHAPE_SIZE);
+  const pl = nominalPlace(pxOf(L));
   const pts = L.outline.map((p) => toPic(pl, p).map((v) => v.toFixed(1)).join(",")).join(" ");
   return `<polygon points="${pts}" fill="none" stroke="#fff" stroke-opacity=".85" stroke-width="1.6" stroke-dasharray="6 4" stroke-linejoin="round"/>`;
 }
@@ -92,7 +93,7 @@ export function scanScreenX(header: Header, arg?: string): string {
   return `${header(title, redo ? `/${D.pid}/check` : `/${D.pid}`)}<main class="camera scan">
     <div class="ask"><p class="lead" id="ask">${D.ask(slot, !!redo)}</p></div>
     <div class="viewfinder"><video id="video" autoplay playsinline muted></video>
-      <svg class="guide" id="guide" viewBox="0 0 ${SHAPE_SIZE} ${SHAPE_SIZE}" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+      <svg class="guide" id="guide" viewBox="0 0 ${pxOf(D.layout(slot))} ${pxOf(D.layout(slot))}" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
         <g id="outline">${guideSvg(D.layout(slot))}</g><g id="dotg"></g>
       </svg>
       <div class="flash" id="flash"></div>
@@ -156,11 +157,11 @@ function tick(video: HTMLVideoElement) {
   if (!document.body.contains(video)) { stopLoopX(); return; }
   const slot = nextSlot();
   if (!slot) return;
-  const img = grab(video, video.videoWidth, video.videoHeight, SHAPE_SIZE);
+  const L = D.layout(slot), S = pxOf(L);
+  const img = grab(video, video.videoWidth, video.videoHeight, S);
   if (!img) return;
-  const L = D.layout(slot);
   if (justTaken && justAt) {
-    const same = scorePlace(img, justAt.layout, justAt.place, nominalPlace(SHAPE_SIZE));
+    const same = scorePlace(img, justAt.layout, justAt.place, nominalPlace(S));
     if (same.cells.every((c, k) => near(c.rgb, justTaken![k], 90))) { hist = []; setSay("Got that side ✓ Now turn it as the words above say."); return; }
     justAt = undefined;
   }
@@ -174,7 +175,7 @@ function tick(video: HTMLVideoElement) {
   const now = performance.now();
   const rgb = r.cells.map((c) => c.rgb);
   const prev = hist[hist.length - 1];
-  const steady = prev && rgb.every((c, k) => near(c, prev.rgb[k], 60)) && Math.hypot(r.place.cx - prev.place.cx, r.place.cy - prev.place.cy) < SHAPE_SIZE * 0.04;
+  const steady = prev && rgb.every((c, k) => near(c, prev.rgb[k], 60)) && Math.hypot(r.place.cx - prev.place.cx, r.place.cy - prev.place.cy) < S * 0.04;
   if (!steady) hist = [];
   hist.push({ t: now, rgb, place: r.place });
   if (now - hist[0].t >= STEADY_MS) capture(r, false);
@@ -217,9 +218,10 @@ export async function onScanFileX(file: File) {
   const slot = nextSlot();
   if (!slot) return;
   const bmp = await fileImage(file);
-  const img = grab(bmp, bmp.width, bmp.height, SHAPE_SIZE);
+  const L = D.layout(slot);
+  const img = grab(bmp, bmp.width, bmp.height, pxOf(L));
   if (!img) return;
-  last = findShape(img, D.layout(slot));
+  last = findShape(img, L);
   captureNowX();
 }
 
