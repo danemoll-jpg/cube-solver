@@ -5,3 +5,6 @@ dist/
 test-photos/*
 !test-photos/README.md
 shots-tmp/
+
+# scratch scripts
+scripts/.*.tmp.*
