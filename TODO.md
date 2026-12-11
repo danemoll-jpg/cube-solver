@@ -7,6 +7,19 @@ step and its algorithm(s)** for *his* method. Not a full solver.
 
 
 
+## Round 7 — Pyraminx (version 3.5, 2026-12-11)
+Dan has pyraminxes with 3, 4, 5 and 7 layers per edge ("i have 3,4,5, and 7 edges/layers"). He learned from Brent Richter's series "Yuxin 5x5 Pyraminx Tips Tutorial" (part 1: https://www.youtube.com/watch?v=-NWxjFEHvQk). The titles (read from YouTube; no transcript) give that method's order for the 5-layer (Professor) Pyraminx: 1 inner edges, 2 outer edges, 3 second-layer inner edges, 4 orienting the edge corners, 5 other cases, 6 rotating the top corners, 7–12 and 14 the centres (lining up, swapping the last one, a centre-edge parity case), 13 another case.
+1. [x] Our own pyraminx sticker simulator, any number of layers (`src/cube/pyra.ts`, pictures `drawP.ts`). Its turns were checked against the cubing.js animation (U, U', R, L, B pictures); tests in `src/data/pyraminx.test.ts`.
+2. [x] 3-layer Pyraminx (`src/data/pyraminx.ts`): tips, middles (the 3-colour pieces under the tips), bottom layer (yellow side + its edges), last 3 edges; pictures, plain words, names where standard. Method: the common beginner layer-first method — **a guess**: Dan's videos are for the 5-layer one. Algs found by a shortest-move search in our simulator, plus the well-known Flip (R' L R L' U L' U' L) and Sledge (R' L R L'). Last edges: 5 cases, which the test shows is every case. Names "Three round", "Round and flipped" are ours.
+3. [x] Picture-picking; Pyraminx on the home screen. Camera scan: not this round (triangles need a new grid finder).
+4. [ ] **Not this round** — 4-layer (Master), 5-layer (Professor), 6- and 7-layer (Dan has all of them): if cubing.js can animate them and the simulator can check the algs, a reduction-style path (centres → edges → solve as a pyraminx); otherwise Next Steps, with why. Found: cubing.js can draw the 4-layer ("master pyraminx") and 5-layer ("professor pyraminx") through its experimental puzzle-geometry, and 6/7 layers can be described the same way; our simulator already turns 4–7 layers (tested). Missing: matching puzzle-geometry's move names to ours for the animations, and the steps/algs for the bigger ones (Dan's 5-layer series order is above; its moves aren't readable without the videos). Proposed as the next round: 4-layer first.
+5. [x] Tests, version 3.5, notes, pushed to main (Pages).
+
+### For Dan to check (Round 7)
+1. Home screen (Version 3.5): Pyraminx tile. Do the steps (tips, middles, yellow bottom, last three edges) match how you solve it?
+2. Do the flat pictures make sense (front in the middle, left and right sides beside it, bottom below)?
+Built, not confirmed on device.
+
 ## Round 6 — big cubes: 4x4 first, then 5x5–7x7 (version 3.2, 2026-12-11)
 Dan: "ok next". Method: **reduction** (centres → pair the edges → solve as a 3x3 with his CFOP) — the coordinator is confirming with Dan; if he says Yau, the data changes. Items:
 1. [x] Our own sticker simulator for 4x4–7x7 (`src/cube/simN.ts`, SiGN notation: R, Rw, 3Rw, 2R inner slice, x y z; lower-case r/l… not used). As a 3x3 it agrees with the 3x3 simulator.

@@ -2,13 +2,14 @@ import type { Puzzle } from "./types";
 import { cube3 } from "./cube3";
 import { cube2 } from "./cube2";
 import { cube4, cube5, cube6, cube7 } from "./big";
+import { pyraminx } from "./pyraminx";
 
-export const PUZZLES: Puzzle[] = [cube3, cube2, cube4, cube5, cube6, cube7];
+export const PUZZLES: Puzzle[] = [cube3, cube2, cube4, cube5, cube6, cube7, pyraminx];
 
 /** Puzzles Dan owns that have no data yet (shown greyed out on the home screen). */
 export const LATER: { name: string; icon: string }[] = [
   { name: "Megaminx family", icon: "minx" },
-  { name: "Pyraminx", icon: "pyra" },
+  { name: "Bigger pyraminxes (4–7 layers)", icon: "pyra" },
   { name: "Square-1", icon: "sq1" },
 ];
 
