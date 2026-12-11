@@ -10,7 +10,7 @@ step and its algorithm(s)** for *his* method. Not a full solver.
 ## Round 8 — bigger pyraminxes, one at a time (4 → 5 → 6 → 7 layers; versions 3.6 →)
 Each one its own version, pushed to main. Method: our own, made only of moves that touch just one step's pieces ("commutators", found with `scripts/pyra-search.ts`, all checked in `src/data/pyraN.test.ts`); order after Dan's 5-layer videos where possible.
 1. [x] 4 layers (v3.6, `src/data/pyraN.ts`): tips (1U), middles (1-2U), centres (3U / 3U', two pairs 3U 3L'), inner edges (two 3-cycles + a 2-flip, 15 moves), outer edges (4-move 3-cycles, e.g. 2U 3L 2U' 3L'). Animation: cubing.js puzzle-geometry with our layer cuts; its move names (1U, 2U, 1-2U) are the same as ours and were checked against our simulator. Every case is reachable (checked: the inner-edge moves reach all 11 520 inner-edge states).
-2. [ ] 5 layers (v3.7), in the order of Dan's videos.
+2. [x] 5 layers (v3.7): middles, side centres (4U), then the videos' order: inner edges (3U 3L 3U' 3L', 2-flip 8 moves), outer edges (2U 4L 2U' 4L'), 2nd-layer edges (3U 4L 3U' 4L'), centres (8-move 3-cycles), tips last. Middles and side centres come first because they decide each side's colour and only whole inner layers move the side centres. Checked: every alg touches only its step's pieces, and with outer-layer setups the 3-cycles reach every piece of their kind.
 3. [ ] 6 layers (v3.8).
 4. [ ] 7 layers (v3.9).
 

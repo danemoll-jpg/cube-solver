@@ -104,7 +104,83 @@ function edges4(): Stage[] {
   ];
 }
 
-export function bigPyraminx(N: 4): Puzzle {
+// ---------- 5 layers (the Professor), in the order of Dan's videos ----------
+// Pieces: tips; middles (3 colours, under the tips); on each edge a middle
+// piece ("inner edge") and two outer pieces next to it ("outer edges"); next
+// to those, inside the sides, two-colour "2nd-layer edges"; one centre
+// triangle in the middle of each side and three more centre triangles around it.
+// The videos do the edges first and the centres last; the middles come first
+// here because they decide each side's colour (then the side centre, which
+// only a whole inner layer can move).
+
+const HOW = [
+  "These moves only move the pieces in the picture: nothing you've finished gets broken.",
+  "If your pieces are somewhere else: turn the whole pyraminx, or turn outer layers (a corner with everything but its far layer) to bring them to the picture's places, do the moves, then turn those layers back.",
+];
+const fullStage = (id: string, label: string, title: string, looksLike: string, goal: string, tipsExtra: string[], cases: AlgCase[]): Stage => ({
+  id, label, title, looksLike, goal,
+  picture: { setup: cases[0].algs[0], view: "iso", mask: "full" }, modes: ["full"], caseMask: "full",
+  ask: "Which picture is like your problem? Tap it.", tips: [...HOW, ...tipsExtra], cases,
+});
+
+function professor(): Stage[] {
+  const N = 5;
+  const sideCentre: Stage = {
+    id: "side-centres", label: "Side centres", title: "The centre of each side",
+    looksLike: "Middles done; the single triangle in the very middle of some sides is the wrong colour",
+    goal: "Get the triangle in the very middle of each side to match its side.",
+    picture: { setup: `${N - 1}U`, view: "iso", mask: "full" }, modes: ["full"], caseMask: "full",
+    ask: "Find the side whose middle triangle is right (if any) and hold it at the bottom. Which picture is it like?",
+    tips: ["Only the 4th layer from a corner moves these, three at a time. Other pieces get mixed up now — that's fine, they all come next."],
+    cases: [
+      { id: "side-centres-right", label: "Side centres · Three round (right)", hint: "The bottom one is right; the other three go round. Turn the 4th layer from the top once.", algs: [`${N - 1}U`] },
+      { id: "side-centres-left", label: "Side centres · Three round (left)", hint: "As before, the other way.", algs: [`${N - 1}U'`] },
+      { id: "side-centres-swap", label: "Side centres · Two pairs swapped", hint: "Every one is wrong: two pairs need to swap.", algs: [`${N - 1}U ${N - 1}L'`] },
+    ],
+  };
+  return [
+    { ...middles(), looksLike: "The three-colour pieces under the tips don't line up with each other" },
+    sideCentre,
+    fullStage("inner", "Inner edges", "Inner edges (video part 1)", "The piece in the middle of some edges is in the wrong place or flipped",
+      "Put the middle piece of each edge in place.", [],
+      [
+        { id: "inner-round-a", label: "Inner edges · Three round (A)", hint: "Three middle edge pieces go round.", algs: ["3U 3L 3U' 3L'"] },
+        { id: "inner-round-b", label: "Inner edges · Three round (B)", hint: "The same three, the other way round.", algs: ["3L 3U 3L' 3U'"] },
+        { id: "inner-flip", label: "Inner edges · Two flipped", hint: "Two middle edge pieces are in place but flipped.", algs: ["3U 3L' 3B 3L 3B' 3L 3U' 3L'"] },
+      ]),
+    fullStage("outer", "Outer edges", "Outer edges (video part 2)", "Inner edges done; some edge pieces next to them are in the wrong place",
+      "Put the two pieces beside each inner edge in place, three at a time.", ["These pieces never flip in place: if one looks flipped, it's in the wrong place."],
+      [
+        { id: "outer-round-a", label: "Outer edges · Three round (A)", hint: "Three outer edge pieces go round.", algs: ["2U 4L 2U' 4L'"] },
+        { id: "outer-round-b", label: "Outer edges · Three round (B)", hint: "The same three, the other way round.", algs: ["4L 2U 4L' 2U'"] },
+        { id: "outer-round-c", label: "Outer edges · Three round (C)", hint: "Three outer edge pieces on the right side.", algs: ["2U 4R 2U' 4R'"] },
+        { id: "outer-round-d", label: "Outer edges · Three round (D)", hint: "The same three, the other way round.", algs: ["4R 2U 4R' 2U'"] },
+      ]),
+    fullStage("second", "2nd-layer edges", "2nd-layer edges (video part 3)", "Edges done; some two-colour pieces inside the sides (next to the edges) are wrong",
+      "Put the two-colour pieces that sit just inside the sides in place, three at a time.", ["These moves may mix up the one-colour centre triangles — those come last."],
+      [
+        { id: "second-round-a", label: "2nd-layer edges · Three round (A)", hint: "Three of these pieces go round.", algs: ["3U 4L 3U' 4L'"] },
+        { id: "second-round-b", label: "2nd-layer edges · Three round (B)", hint: "The same three, the other way round.", algs: ["4L 3U 4L' 3U'"] },
+        { id: "second-round-c", label: "2nd-layer edges · Three round (C)", hint: "Three of them on the right side.", algs: ["3U 4R 3U' 4R'"] },
+        { id: "second-round-d", label: "2nd-layer edges · Three round (D)", hint: "The same three, the other way round.", algs: ["4R 3U 4R' 3U'"] },
+      ]),
+    fullStage("centres", "Centres", "Centres (video parts 7–14)", "Everything else done; some one-colour triangles around the side centres are wrong",
+      "Put the last one-colour triangles in place, three at a time.", [],
+      [
+        { id: "centres-round-a", label: "Centres · Three round (A)", hint: "Three centre triangles go round.", algs: ["4U 3L 4U' 4L 4U 3L' 4U' 4L'"] },
+        { id: "centres-round-b", label: "Centres · Three round (B)", hint: "The same three, the other way round.", algs: ["4L 4U 3L 4U' 4L' 4U 3L' 4U'"] },
+        { id: "centres-round-c", label: "Centres · Three round (C)", hint: "A different three.", algs: ["4U 4L 4U' 3L 4U 4L' 4U' 3L'"] },
+      ]),
+    { ...tips(), title: "Turn the tips (video part 6)", looksLike: "Everything solved except the little tips", picture: { setup: "1U 1R' 1B", view: "iso", mask: "full" }, caseMask: "full" },
+  ];
+}
+
+export function bigPyraminx(N: 4 | 5): Puzzle {
+  if (N === 5) return {
+    id: "pyraminx5", name: "Pyraminx 5 layers", twisty: "pyraminx", shape: "pyraminx", size: 5,
+    method: "Middles, edges, centres (Dan's videos)", hasTwoLook: false, finish: "Solved! 🎉",
+    stages: professor(),
+  };
   return {
     id: `pyraminx${N}`,
     name: `Pyraminx ${N} layers`,
@@ -119,3 +195,4 @@ export function bigPyraminx(N: 4): Puzzle {
 }
 
 export const pyraminx4 = bigPyraminx(4);
+export const pyraminx5 = bigPyraminx(5);
