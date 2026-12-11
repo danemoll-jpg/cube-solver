@@ -47,7 +47,9 @@ export interface Chunk {
   times: number;
 }
 
-const tokens = (alg: string) => alg.replace(/[()[\]]/g, " ").trim().split(/\s+/).filter(Boolean);
+// Square-1 moves "(a,b)" stay whole; other brackets are only grouping.
+const tokens = (alg: string) =>
+  alg.replace(/\(\s*(-?\d+)\s*,\s*(-?\d+)\s*\)/g, "{$1,$2}").replace(/[()[\]]/g, " ").replace(/\{(-?\d+),(-?\d+)\}/g, "($1,$2)").trim().split(/\s+/).filter(Boolean);
 const LIST = TRIGGERS.map((t) => ({ name: t.name, moves: tokens(t.moves) })).sort((a, b) => b.moves.length - a.moves.length);
 
 /** Split an alg into named chunks (longest name first); repeats are merged (×2). */

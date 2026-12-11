@@ -12,5 +12,5 @@
     "noEmit": true
   },
   "include": ["src", "scripts/*.ts"],
-  "exclude": ["scripts/make-scan-video.ts", "scripts/pyra-search.ts", "scripts/minx-search.ts", "scripts/minx-comm.ts"]
+  "exclude": ["scripts/make-scan-video.ts", "scripts/pyra-search.ts", "scripts/minx-search.ts", "scripts/minx-comm.ts", "scripts/sq1-search.ts"]
 }
