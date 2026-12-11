@@ -32,9 +32,10 @@ async function gen(id, extraMoves, desc) {
     }
     faces.push(face);
   }
-  writeFileSync(`src/cube/minx/${id}.json`, JSON.stringify({ id, desc: desc ?? null, orbits, solved, moves, viewBox, faces, polys }));
+  writeFileSync(process.env.OUT ?? `src/cube/minx/${id}.json`, JSON.stringify({ id, desc: desc ?? null, orbits, solved, moves, viewBox, faces, polys }));
   console.log(id, orbits, Object.keys(moves).length, "moves", polys.length, "stickers");
 }
 const only = process.argv[2];
 const ALL = [["megaminx", ["x2"]], ["masterkilominx", [], "d f 0 f 0.8"], ["gigaminx", []], ["elitekilominx", [], "d f 0 f 0.72 f 0.86"], ["teraminx", [], "d f 0.64 f 0.76 f 0.88"]];
-for (const [id, extra, desc] of ALL) if (!only || only === id) await gen(id, extra, desc);
+// DESC="d f 0 f 0.88" OUT=file.json: try another cut depth
+for (const [id, extra, desc] of ALL) if (!only || only === id) await gen(id, extra, process.env.DESC ?? desc);

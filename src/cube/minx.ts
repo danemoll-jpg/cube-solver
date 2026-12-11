@@ -62,12 +62,21 @@ export function invertAlgM(alg: string): string {
 /** The cube state that this alg solves. */
 export const caseStateM = (alg: string, puzzle = "megaminx") => applyAlgM(solvedM(puzzle), invertAlgM(alg), puzzle);
 
+/** The middle of each side when no turn moves it (only turns it, which doesn't show). On the even ones
+ *  (Master / Elite Kilominx) the inner layers move these middles, so they are real pieces. */
+export function isFixedMiddle(name: string, puzzle = "megaminx"): boolean {
+  const g = geoOf(puzzle), o = g.orbits.find((x) => x.name === name)!;
+  if (!(name.startsWith("CENTERS") && o.n === 12)) return false;
+  return Object.entries(g.moves).every(([m, mv]) => m === "x2" || /v$/.test(m) || mv[name][0].every((x, i) => x === i));
+}
+
 /** Pieces (orbit:position) that are not home or not turned right. */
 export function changedM(s: MState, puzzle = "megaminx"): string[] {
   const ref = solvedM(puzzle), out: string[] = [];
   for (const o of geoOf(puzzle).orbits) {
-    if (o.name.startsWith("CENTERS") && o.n === 12) continue; // the middle of each side can't move; its turn doesn't show
-    s[o.name].p.forEach((x, i) => { if (x !== ref[o.name].p[i] || s[o.name].o[i] !== ref[o.name].o[i]) out.push(`${o.name}:${i}`); });
+    if (isFixedMiddle(o.name, puzzle)) continue; // the middle of each side can't move; its turn doesn't show
+    const turnHides = o.name.startsWith("CENTERS") && o.n === 12; // a moving middle: only where it is matters
+    s[o.name].p.forEach((x, i) => { if (x !== ref[o.name].p[i] || (!turnHides && s[o.name].o[i] !== ref[o.name].o[i])) out.push(`${o.name}:${i}`); });
   }
   return out;
 }

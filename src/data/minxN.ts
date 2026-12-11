@@ -3,7 +3,8 @@
 // METHOD: reduction, like the big cubes. First the centres (each side's
 // centre pieces around its fixed middle), then pair the edges (the pieces
 // along each edge must match the edge's middle piece), then solve it like a
-// megaminx, turning the outer layers together. Every move list here only
+// megaminx, turning only the outer layer of each side (an inner layer would
+// break the centres: checked in minxN.test.ts). Every move list here only
 // moves pieces of its own step (and, in the first step, pieces of later
 // steps), checked by our simulator = cubing.js's own puzzle
 // (src/data/minxN.test.ts). Move lists found with scripts/minx-comm.ts.
@@ -34,11 +35,11 @@ function groupStage(g: Group, looksLike: string, goal: string, extra: string[], 
   };
 }
 
-function likeMegaminx(layers: number): Stage {
+function likeMegaminx(): Stage {
   return {
     id: "like-megaminx", label: "Megaminx stage", title: "Solve it like a megaminx",
     looksLike: "Centres and edges done: it looks like a big megaminx",
-    goal: `Now solve it like the megaminx: white star, white corners, the rings, then the grey face. Turn the outer ${layers} layers of a side together, never fewer.`,
+    goal: `Now solve it like the megaminx: white star, white corners, the rings, then the grey face. Turn only the outer layer of a side (U, R…), never an inner one, or the centres break.`,
     picture: { setup: "R U F' L2 BR", view: "iso", mask: "full" }, modes: ["full"],
     link: { route: "/megaminx", text: "Open the megaminx steps" },
     tips: [
@@ -64,7 +65,7 @@ export const gigaminx: Puzzle = {
       "Centres done; on some edges the pieces beside the middle piece don't match it",
       "Make each edge one colour pair all along: the two pieces beside each edge's middle piece must match it.",
       ["The middle piece of an edge doesn't have to be in its right place yet: just make the pieces beside it match it."], "EDGES,EDGES2,CENTERS,CENTERS2"),
-    likeMegaminx(2),
+    likeMegaminx(),
   ],
 };
 
@@ -90,6 +91,6 @@ export const teraminx: Puzzle = {
     groupStage({ id: "edges-outer", name: "Pair the edges (outer pieces)", orbit: "EDGES", alg: "U F U' 2F U F' U' 2F'", what: "outer edge pieces" },
       "Inner edge pieces done; some outer ones don't match",
       "Finish each edge: the outer pieces must match too.", [], "EDGES,EDGES2,EDGES3,CENTERS,CENTERS2,CENTERS3,CENTERS4,CENTERS5,CENTERS6"),
-    likeMegaminx(3),
+    likeMegaminx(),
   ],
 };

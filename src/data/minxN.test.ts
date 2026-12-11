@@ -2,7 +2,7 @@
 // only the pieces of its step; with outer-side setups every piece is reachable.
 import { describe, expect, it } from "vitest";
 import { puzzles } from "cubing/puzzles";
-import { applyAlgM, geoOf, parseAlgM, solvedM, type MState } from "../cube/minx";
+import { applyAlgM, coloursM, geoOf, parseAlgM, solvedM, type MState } from "../cube/minx";
 import { KPuzzle } from "cubing/kpuzzle";
 import { getPuzzleGeometryByDesc } from "cubing/puzzle-geometry";
 import { gigaminx, teraminx } from "./minxN";
@@ -105,6 +105,18 @@ describe("teraminx", () => {
         for (const pm of perms) { const w = cur.map((x) => pm[x]).sort((a, b) => a - b); if (!seen.has(w.join())) { seen.add(w.join()); queue.push(w); } }
       }
       expect(new Set(Array.from({ length: n }, (_, i) => find(i))).size, st.id).toBe(1);
+    }
+  }, 120000);
+});
+
+describe("solve it like a megaminx", () => {
+  it("outer turns keep every centre one colour; an inner layer breaks them (so the tip says outer only)", () => {
+    for (const P of ["gigaminx", "teraminx"]) {
+      const g = geoOf(P);
+      const cap = (face: string) => g.polys.find((q) => q.face === face && g.orbits.find((o) => o.name === q.id.split("-")[0])!.n === 12)!.fill;
+      const off = (a: string) => { const c = coloursM(applyAlgM(solvedM(P), a, P), P); return g.polys.filter((p) => p.id.startsWith("CENTERS") && c.get(p.id) !== cap(p.face)).length; };
+      expect(off("U R F' L BR2 D"), P).toBe(0);
+      expect(off("U 2U"), P).toBeGreaterThan(0);
     }
   });
 });
