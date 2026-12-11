@@ -8,3 +8,4 @@ shots-tmp/
 
 # scratch scripts
 scripts/.*.tmp.*
+.pids/

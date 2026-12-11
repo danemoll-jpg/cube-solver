@@ -100,8 +100,8 @@
   `npm run phone -- --local` = this PC only (127.0.0.1). Certificates live in
   `.certs/` (gitignored, never commit). Binding to Wi-Fi can raise a Windows
   firewall prompt, so only Dan runs it without `--local`.
-- Headless checks (no windows): `npx vite preview --host 127.0.0.1` in the
-  background, then `npm run shots -- <dir>` (phone-size screenshots, Edge
+- Headless checks (no windows): `node scripts/bg.mjs start preview` (stop:
+  `node scripts/bg.mjs stop preview`), then `npm run shots -- <dir>` (phone-size screenshots, Edge
   headless) and `node scripts/check-pwa.mjs` (offline + pin).
 - Smart cube check (fake cube, no Bluetooth): `npm test` runs
   `src/smart/smart.test.ts`; with the preview running on 127.0.0.1:4173,
@@ -117,8 +117,8 @@
   `--use-fake-device-for-media-stream --use-file-for-fake-video-capture`).
   `npm test` takes ~2 min. In Git Bash set MSYS_NO_PATHCONV=1 before
   `ROUTES=/3x3,... npm run shots` or the first route gets mangled.
-- Restarting the phone server for Dan: Start-Process node scripts/phone.mjs
-  -WindowStyle Hidden (stdout to phone.log); the firewall already allows it.
+- Restarting the phone server for Dan: `node scripts/bg.mjs stop phone` then
+  `node scripts/bg.mjs start phone` (output in phone.log); the firewall already allows it.
   Home Wi-Fi address 10.0.0.224 (the 100.x address it also prints is
   another network).
 - Testing on Dan's PC: headless only, silent, one heavy job at a time.
@@ -126,6 +126,13 @@
   the app's built-in browser pane included: it autoplays with sound on Dan's
   PC (happened 2026-12-11). For video info use text only (oEmbed, page HTML,
   transcripts). Every headless browser gets --mute-audio.
+- **Stopping processes (Dan, 2026-12-11: "do you keep killing my app… Jukebox"):**
+  stop only a process this project started, by the exact PID recorded when it
+  was started (`scripts/bg.mjs` keeps them in `.pids/`, and checks the command
+  line still names this folder). Never by process name (node, chrome, msedge,
+  python…), port, window title or command-line pattern; never touch anything
+  outside C:\Users\danmo\cube-solver. Dan's other apps (Jukebox: node on port
+  4300 + a Chrome player window; Racer/Unity) run on this PC all the time.
 
 ## Where things stand
 **Always check `TODO.md` for the current objective before starting work.**
