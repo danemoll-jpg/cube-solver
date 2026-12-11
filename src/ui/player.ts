@@ -9,7 +9,7 @@ const load = () => (twisty ??= import("cubing/twisty"));
 
 export interface PlayerHandle { setAlg(alg: string): void }
 
-export async function mountPlayer(host: HTMLElement, puzzle: "3x3x3" | "2x2x2", alg: string): Promise<PlayerHandle> {
+export async function mountPlayer(host: HTMLElement, puzzle: "3x3x3" | "2x2x2" | "4x4x4" | "5x5x5" | "6x6x6" | "7x7x7", alg: string): Promise<PlayerHandle> {
   const { TwistyPlayer, TwistyAlgViewer } = await load();
   const player = new TwistyPlayer({
     puzzle,

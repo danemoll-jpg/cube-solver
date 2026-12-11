@@ -6,6 +6,22 @@ step and its algorithm(s)** for *his* method. Not a full solver.
 
 
 
+
+## Round 6 — big cubes: 4x4 first, then 5x5–7x7 (version 3.2, 2026-12-11)
+Dan: "ok next". Method: **reduction** (centres → pair the edges → solve as a 3x3 with his CFOP) — the coordinator is confirming with Dan; if he says Yau, the data changes. Items:
+1. [x] Our own sticker simulator for 4x4–7x7 (`src/cube/simN.ts`, SiGN notation: R, Rw, 3Rw, 2R inner slice, x y z; lower-case r/l… not used). As a 3x3 it agrees with the 3x3 simulator.
+2. [x] 4x4 data (`src/data/cube4.ts`): centres (tips + bar-insert pictures), pair the edges (slice–flip–slice, flip a pair, last two edges), "now solve it like a 3x3" (link to the 3x3 steps), parity with big names: OLL parity (one flipped edge) and PLL parity (two edges swapped), with how to spot each.
+3. [x] 5x5, 6x6, 7x7 data (`src/data/big.ts`, one recipe for all sizes). Checked by the simulator (`src/data/big.test.ts`): the parity algs change only the one or two top edges; edge pairing never breaks the middles. Findings: the common long OLL parity alg (Rw U2 x Rw U2 …) keeps the first two layers but also changes the top, so it's the second choice; the pure one (2R2 B2 U2 2L U2 2R' U2 2R U2 F2 2R F2 2L' B2 2R2) is shown first. PLL parity "2R2 U2 2R2 Uw2 2R2 Uw2" leaves the top a half turn off; shown with the U2. 6x6: OLL parity on both edge rings, PLL parity only on the inner ring (the outer-ring version I tried moved the middles, so it's left out and the card says so). 5x5/7x7: last-edge parity (one or both rings on the 7x7).
+4. [x] Pictures for big cubes (any size) and picture-picking for each, plain words, big names, named chunks.
+5. [ ] Camera scan for the 4x4 — **not built this round**: big cubes are picture-picking only for now. The grid finder already takes any size; what's missing is reading a 4x4 into pieces (wings, middles) and the step finder for reduction + parity. Proposed as the next piece of work after Dan has tried the 2x2 scan.
+6. [x] Tests, big cubes on the home screen, version 3.2, notes, pushed to main (Pages).
+
+### For Dan to check (Round 6)
+1. Home screen (Version 3.2): 4x4, 5x5, 6x6, 7x7 tiles. Open the 4x4: do the four pictures (middles, edges, 3x3 stage, parity) make sense?
+2. OLL parity and PLL parity cards: does the picture look like what you see when parity happens? Are these the algs you use?
+3. Is reduction your method for big cubes (not Yau)?
+Built, not confirmed on device.
+
 ## Round 5 — the 2x2, properly (version 3.1, 2026-12-10)
 Dan confirmed his 2x2 method: "white layer first", then the top. Items:
 1. [x] Data (`src/data/cube2.ts`): method marked confirmed. White layer: 5 pictures of the front-right white corner (on top, white facing right / you / up; in its gap twisted two ways), each "repeat the Sexy move" (×1–×5, shown as "Sexy move ×5") plus a short way; tips under the pictures. Yellow top: the 7 cases with big nicknames (Sune, Anti-Sune, H, Pi, U/headlights, T, L/bowtie). Top corners: adjacent / diagonal swap. Named chunks as on the 3x3.

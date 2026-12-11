@@ -1,10 +1,12 @@
 import "./style.css";
 import { registerSW } from "virtual:pwa-register";
-import { isoSvg, llSvg, type Mask } from "./cube/draw";
+import { isoSvg, llSvg, type Mask as Mask3 } from "./cube/draw";
+import { isoSvgN, llSvgN, type MaskN } from "./cube/drawN";
+import { applyAlgN, caseStateN, solvedN, type StateN } from "./cube/simN";
 import { headlights, ollEdgeShape, f2lGroup } from "./cube/ll";
 import { applyAlg, caseState, solved, type State } from "./cube/sim";
 import { findPuzzle, LATER, PUZZLES } from "./data";
-import type { AlgCase, Puzzle, Stage, View } from "./data/types";
+import type { AlgCase, Mask, Puzzle, Stage, View } from "./data/types";
 import * as store from "./store";
 import { mountPlayer } from "./ui/player";
 import { stopCamera } from "./ui/camera";
@@ -16,24 +18,38 @@ const foundNote = flow.foundNote;
 
 /** The picture list for a puzzle (the 3x3's first screen is "show me your cube"). */
 const listRoute = (p: Puzzle) => `/${p.id}/pick`;
+/** Puzzles with a "Show me your cube" start screen (camera); the rest start at the pictures. */
+const SCANS = new Set(["3x3", "2x2"]);
 
 registerSW({ immediate: true });
 /** Shown on the home screen; bump it with every build Dan should check. */
-const VERSION = "3.1";
+const VERSION = "3.2";
 
 const app = document.getElementById("app")!;
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
 
 // ---------- pictures ----------
+const small = (p: Puzzle) => p.size <= 3;
 function draw(p: Puzzle, s: State, view: View, mask: Mask, px: number) {
-  if (view === "ll") return llSvg(s, p.size, mask, px);
-  if (view === "bottom") return llSvg(applyAlg(s, "z2"), p.size, mask, px); // cube turned over, front still facing you
-  return isoSvg(s, p.size, mask, "top", px);
+  const size = p.size as 2 | 3, m = mask as Mask3;
+  if (view === "ll") return llSvg(s, size, m, px);
+  if (view === "bottom") return llSvg(applyAlg(s, "z2"), size, m, px); // cube turned over, front still facing you
+  return isoSvg(s, size, m, "top", px);
+}
+/** Big cubes (4x4–7x7): drawn from the big-cube simulator. */
+function drawBig(p: Puzzle, s: StateN, view: View, mask: Mask, px: number) {
+  return view === "ll" ? llSvgN(s, p.size, mask as MaskN, px) : isoSvgN(s, p.size, mask as MaskN, px);
 }
 const stagePic = (p: Puzzle, st: Stage, px = 96) =>
-  draw(p, applyAlg(solved(), st.picture.setup), st.picture.view, st.picture.mask, px);
+  small(p)
+    ? draw(p, applyAlg(solved(), st.picture.setup), st.picture.view, st.picture.mask, px)
+    : drawBig(p, applyAlgN(solvedN(p.size), st.picture.setup, p.size), st.picture.view, st.picture.mask, px);
 const casePic = (p: Puzzle, st: Stage, c: AlgCase, px = 96, mask?: Mask) =>
-  draw(p, caseState(c.algs[0]), st.caseView ?? "ll", mask ?? st.caseMask ?? "full", px);
+  small(p)
+    ? draw(p, caseState(c.algs[0]), st.caseView ?? "ll", mask ?? st.caseMask ?? "full", px)
+    : drawBig(p, caseStateN(c.algs[0], p.size), st.caseView ?? "ll", mask ?? st.caseMask ?? "full", px);
+/** A solved puzzle, for the home screen. */
+const solvedPic = (p: Puzzle, px: number) => (small(p) ? isoSvg(solved(), p.size as 2 | 3, "full", "top", px) : isoSvgN(solvedN(p.size), p.size, "full", px));
 
 // ---------- picture groups (the "which shape?" question) ----------
 interface Group { id: string; text: string; mask: Mask; cases: AlgCase[] }
@@ -97,11 +113,11 @@ function pinnedBanner(route: string) {
 // ---------- screens ----------
 function home() {
   const puzzles = PUZZLES.map(
-    (p) => `<a class="tile" href="#/${p.id}">${isoSvg(solved(), p.size, "full", "top", 84)}<span>${esc(p.name)}</span><small>${esc(p.method)}</small></a>`,
+    (p) => `<a class="tile" href="#/${p.id}">${solvedPic(p, 84)}<span>${esc(p.name)}</span><small>${esc(p.method)}</small></a>`,
   ).join("");
   const later = LATER.map((l) => `<div class="tile off" aria-disabled="true">${laterIcon(l.icon)}<span>${esc(l.name)}</span><small>later</small></div>`).join("");
   return `${header("Where was I?")}
-    <main><p class="lead">Which puzzle are you solving?</p><div class="tiles">${puzzles}${later}</div><p class="version">Version ${VERSION} — 2x2 scan</p></main>`;
+    <main><p class="lead">Which puzzle are you solving?</p><div class="tiles">${puzzles}${later}</div><p class="version">Version ${VERSION} — big cubes</p></main>`;
 }
 
 function laterIcon(kind: string) {
@@ -126,7 +142,7 @@ function whereAmI(p: Puzzle) {
   const stages = stagesFor(p)
     .map((st) => `<a class="row" href="#/${p.id}/${st.id}">${stagePic(p, st)}<span>${esc(st.looksLike)}<small>${esc(st.label)}</small></span></a>`)
     .join("");
-  return `${header(p.name, `/${p.id}`, route)}<main>${pinnedBanner(route)}
+  return `${header(p.name, SCANS.has(p.id) ? `/${p.id}` : "/", route)}<main>${pinnedBanner(route)}
     <p class="lead">Which picture looks most like your cube?</p><div class="rows">${stages}</div>${toggle}</main>`;
 }
 
@@ -149,7 +165,7 @@ function stageScreen(p: Puzzle, st: Stage) {
 }
 
 function caseGrid(p: Puzzle, st: Stage, cases: AlgCase[], route: string, back: string) {
-  const turn = st.caseView === "ll" ? "Turn the top until one of these matches, then tap it." : "Hold the empty gap at the front, on the right. Turn the top until one of these matches, then tap it.";
+  const turn = st.ask ? st.ask : st.caseView === "ll" ? "Turn the top until one of these matches, then tap it." : "Hold the empty gap at the front, on the right. Turn the top until one of these matches, then tap it.";
   const tiles = cases
     .map((c) => `<a class="case" href="#/${p.id}/${st.id}/c/${c.id}">${casePic(p, st, c, 104)}<small>${esc(c.label)}</small></a>`)
     .join("");
@@ -180,7 +196,8 @@ function card(p: Puzzle, st: Stage, c: AlgCase | null) {
       <details class="algs" ${c.algs.length > 1 ? "open" : ""}><summary>Moves${c.algs.length > 1 ? ` (${c.algs.length} versions)` : ""}</summary><ul>${algs}</ul></details>`;
   } else {
     body = `<div class="case-head">${stagePic(p, st, 132)}<div><p class="hint">Your cube looks like this.</p><small class="label">${esc(st.label)}</small></div></div>
-      <ul class="tips">${(st.tips ?? []).map((t) => `<li>${esc(t)}</li>`).join("")}</ul>`;
+      <ul class="tips">${(st.tips ?? []).map((t) => `<li>${esc(t)}</li>`).join("")}</ul>
+      ${st.link ? `<a class="btn" href="#${esc(st.link.route)}">${esc(st.link.text)}</a>` : ""}`;
   }
   const again = st.id === "f2l" ? `<a class="row small" href="#/${p.id}/f2l">${stagePic(p, st, 64)}<span>Another gap still empty? Do the next one the same way.</span></a>` : "";
   const peek = next

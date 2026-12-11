@@ -1,5 +1,8 @@
 // The shape of the puzzle data files. Dan edits the data files, not this one.
-import type { Mask } from "../cube/draw";
+import type { Mask as Mask3 } from "../cube/draw";
+import type { MaskN } from "../cube/drawN";
+/** Which stickers a picture colours (3x3/2x2 masks, or big-cube masks). */
+export type Mask = Mask3 | MaskN;
 
 /** How a picture is drawn: looking down at the top, looking at the bottom (cube turned over), or 3D from above. */
 export type View = "ll" | "bottom" | "iso";
@@ -46,14 +49,18 @@ export interface Stage {
   grouping?: Grouping;
   tips?: string[];
   cases?: AlgCase[];
+  /** The question above the case pictures (when the usual one doesn't fit). */
+  ask?: string;
+  /** A button on the stage's card to another part of the app (e.g. the 3x3 steps). */
+  link?: { route: string; text: string };
 }
 
 export interface Puzzle {
   id: string;
   name: string;
   /** cubing.js puzzle id for animations. */
-  twisty: "3x3x3" | "2x2x2";
-  size: 2 | 3;
+  twisty: "3x3x3" | "2x2x2" | "4x4x4" | "5x5x5" | "6x6x6" | "7x7x7";
+  size: 2 | 3 | 4 | 5 | 6 | 7;
   method: string;
   stages: Stage[];
   /** Shown after the last stage. */
