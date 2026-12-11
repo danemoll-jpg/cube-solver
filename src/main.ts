@@ -1,18 +1,10 @@
 import "./style.css";
 import { registerSW } from "virtual:pwa-register";
-import { isoSvg, llSvg, type Mask as Mask3 } from "./cube/draw";
-import { isoSvgN, llSvgN, type MaskN } from "./cube/drawN";
-import { netSvgP, type MaskP } from "./cube/drawP";
-import { netSvgM, type MaskM } from "./cube/drawM";
-import { netSvgSq1, type MaskSq1 } from "./cube/drawSq1";
-import { applySq1, applySq2, invertSq1, solvedSq1 } from "./cube/sq1";
-import { applyAlgM, caseStateM, solvedM } from "./cube/minx";
-import { applyAlgP, caseStateP, solvedP } from "./cube/pyra";
-import { applyAlgN, caseStateN, solvedN, type StateN } from "./cube/simN";
+import { isoSvg } from "./cube/draw";
 import { headlights, ollEdgeShape, f2lGroup } from "./cube/ll";
-import { applyAlg, caseState, solved, type State } from "./cube/sim";
+import { caseState, solved } from "./cube/sim";
 import { findPuzzle, groupRoute, GROUPS, LATER, METHODS } from "./data";
-import type { AlgCase, Mask, Puzzle, Stage, View } from "./data/types";
+import type { AlgCase, Mask, Puzzle, Stage } from "./data/types";
 import * as store from "./store";
 import { mountPlayer } from "./ui/player";
 import { stopCamera } from "./ui/camera";
@@ -20,6 +12,7 @@ import * as flow from "./ui/scanflow";
 import * as smart from "./ui/smart";
 import * as flow2 from "./ui/scanflow2";
 import { chunkLine, chunksHtml } from "./ui/chunks";
+import { casePic, minx, progressSvgs, solvedPic, sq1, stagePic } from "./pics";
 const foundNote = flow.foundNote;
 
 /** The picture list for a puzzle (the 3x3's first screen is "show me your cube"). */
@@ -31,45 +24,12 @@ const SQUARE = new Set(["2x2", "4x4", "5x5"]);
 
 registerSW({ immediate: true });
 /** Shown on the home screen; bump it with every build Dan should check. */
-const VERSION = "5.2";
+const VERSION = "5.3";
 
 const app = document.getElementById("app")!;
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
 
-// ---------- pictures ----------
-const small = (p: Puzzle) => p.size <= 3 && !p.shape?.match(/pyraminx|megaminx|square/);
-const sq1 = (p: Puzzle) => p.shape === "square1" || p.shape === "square2";
-const sq2 = (p: Puzzle) => p.shape === "square2";
-const applySq = (p: Puzzle, alg: string) => (sq2(p) ? applySq2 : applySq1)(solvedSq1(), alg);
-const minx = (p: Puzzle) => p.shape === "megaminx";
-const pyra = (p: Puzzle) => p.shape === "pyraminx";
-function draw(p: Puzzle, s: State, view: View, mask: Mask, px: number) {
-  const size = p.size as 2 | 3, m = mask as Mask3;
-  if (view === "ll") return llSvg(s, size, m, px);
-  if (view === "bottom") return llSvg(applyAlg(s, "z2"), size, m, px); // cube turned over, front still facing you
-  return isoSvg(s, size, m, "top", px);
-}
-/** Big cubes (4x4–7x7): drawn from the big-cube simulator. */
-function drawBig(p: Puzzle, s: StateN, view: View, mask: Mask, px: number) {
-  if (view === "bottom") return isoSvgN(applyAlgN(s, "z2", p.size), p.size, mask as MaskN, px); // turned over, front still at the front
-  return view === "ll" ? llSvgN(s, p.size, mask as MaskN, px) : isoSvgN(s, p.size, mask as MaskN, px);
-}
-const stagePic = (p: Puzzle, st: Stage, px = 96) =>
-  sq1(p) ? netSvgSq1(applySq(p, st.picture.setup), st.picture.mask as MaskSq1, px * 1.7, sq2(p)) :
-  minx(p) ? netSvgM(applyAlgM(solvedM(p.twisty), st.picture.setup, p.twisty), st.picture.mask as MaskM, px * 1.7, p.twisty) :
-  pyra(p) ? netSvgP(applyAlgP(solvedP(p.size), st.picture.setup, p.size), p.size, st.picture.mask as MaskP, px * 1.15) :
-  small(p)
-    ? draw(p, applyAlg(solved(), st.picture.setup), st.picture.view, st.picture.mask, px)
-    : drawBig(p, applyAlgN(solvedN(p.size), st.picture.setup, p.size), st.picture.view, st.picture.mask, px);
-const casePic = (p: Puzzle, st: Stage, c: AlgCase, px = 96, mask?: Mask) =>
-  sq1(p) ? netSvgSq1(applySq(p, invertSq1(c.algs[0])), (mask ?? st.caseMask ?? "full") as MaskSq1, px * 1.7, sq2(p)) :
-  minx(p) ? netSvgM(caseStateM(c.algs[0], p.twisty), (mask ?? st.caseMask ?? "full") as MaskM, px * 1.7, p.twisty) :
-  pyra(p) ? netSvgP(caseStateP(c.algs[0], p.size), p.size, (mask ?? st.caseMask ?? "full") as MaskP, px * 1.15) :
-  small(p)
-    ? draw(p, caseState(c.algs[0]), st.caseView ?? "ll", mask ?? st.caseMask ?? "full", px)
-    : drawBig(p, caseStateN(c.algs[0], p.size), st.caseView ?? "ll", mask ?? st.caseMask ?? "full", px);
-/** A solved puzzle, for the home screen. */
-const solvedPic = (p: Puzzle, px: number) => (sq1(p) ? netSvgSq1(solvedSq1(), "full", px * 1.3, sq2(p)) : minx(p) ? netSvgM(solvedM(p.twisty), "full", px * 1.3, p.twisty) : pyra(p) ? netSvgP(solvedP(p.size), p.size, "full", px) : small(p) ? isoSvg(solved(), p.size as 2 | 3, "full", "top", px) : isoSvgN(solvedN(p.size), p.size, "full", px));
+// ---------- pictures: src/pics.ts ----------
 
 // ---------- picture groups (the "which shape?" question) ----------
 interface Group { id: string; text: string; mask: Mask; cases: AlgCase[] }
@@ -138,7 +98,7 @@ function home() {
   ).join("");
   const later = LATER.map((l) => `<div class="tile off" aria-disabled="true">${laterIcon(l.icon)}<span>${esc(l.name)}</span><small>later</small></div>`).join("");
   return `${header("Where was I?")}
-    <main><p class="lead">Which kind of puzzle are you solving?</p><div class="tiles">${groups}${later}</div><p class="version">Version ${VERSION} — Yau for the 5x5</p></main>`;
+    <main><p class="lead">Which kind of puzzle are you solving?</p><div class="tiles">${groups}${later}</div><p class="version">Version ${VERSION} — pick your step by picture</p></main>`;
 }
 
 function groupScreen(id: string) {
@@ -174,11 +134,13 @@ function whereAmI(p: Puzzle) {
   const methods = base
     ? `<div class="seg" role="group" aria-label="Method">${METHODS[base].map((m) => `<a role="button" href="#/${m.id}/pick" data-method="${base}:${m.id}" aria-pressed="${m.id === p.id}">${esc(m.name)}<small>${m.id === base ? "the usual way" : "cross early"}</small></a>`).join("")}</div>`
     : "";
-  const stages = stagesFor(p)
-    .map((st) => `<a class="row" href="#/${p.id}/${st.id}">${stagePic(p, st)}<span>${esc(st.looksLike)}<small>${esc(st.label)}</small></span></a>`)
+  // v5.3: pick by picture. Each step = the puzzle with what's done in colour, the rest grey.
+  const list = stagesFor(p);
+  const stages = list
+    .map((st) => `<a class="step" href="#/${p.id}/${st.id}" aria-label="${esc(st.looksLike)}"><span class="pics">${progressSvgs(p, list, st, 112).join("")}</span><span class="step-text">Next: ${esc(st.title)}<small>${esc(st.label)}</small></span></a>`)
     .join("");
   return `${header(p.name, SCANS.has(p.id) ? `/${p.id}` : groupRoute(p.id), route)}<main>${pinnedBanner(route)}
-    ${methods}<p class="lead">Which picture looks most like your cube?</p><div class="rows">${stages}</div>${toggle}</main>`;
+    ${methods}<p class="lead">Which picture looks most like your cube?</p><p class="legend"><span class="sw on"></span>coloured = already done <span class="sw"></span>grey = not done yet (any colours)</p><div class="steps">${stages}</div>${toggle}</main>`;
 }
 
 function stageScreen(p: Puzzle, st: Stage) {
@@ -254,7 +216,7 @@ function card(p: Puzzle, st: Stage, c: AlgCase | null) {
       <div id="player" class="player" data-alg="${esc(shown[0])}"><p class="loading">Loading animation…</p></div>
       <details class="algs" ${c.algs.length > 1 ? "open" : ""}><summary>Moves${c.algs.length > 1 ? ` (${c.algs.length} versions)` : ""}</summary><ul>${algs}</ul></details>`;
   } else {
-    body = `<div class="case-head">${stagePic(p, st, 132)}<div><p class="hint">Your cube looks like this.</p><small class="label">${esc(st.label)}</small></div></div>
+    body = `<div class="case-head"><span class="pics">${progressSvgs(p, stagesFor(p), st, 112).join("")}</span><div><p class="hint">Your cube looks like this (grey = not done yet).</p><small class="label">${esc(st.label)}</small></div></div>
       <ul class="tips">${(st.tips ?? []).map((t) => `<li>${esc(t)}</li>`).join("")}</ul>
       ${st.link ? `<a class="btn" href="#${esc(st.link.route)}">${esc(st.link.text)}</a>` : ""}`;
   }

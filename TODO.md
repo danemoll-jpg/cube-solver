@@ -442,3 +442,11 @@ Round 1, Round 2 and Round 2 fix (status, "For Dan to check" lists, original bri
   already solved) and on Dan confirming. Last-layer cases need only the top
   face + side stickers, which is why Round 2 starts there.
 - Camera access needs HTTPS (or localhost) on phones.
+
+## Round 12 — pick the step by picture (v5.3)
+Dan, 2026-12-11: "little complicated to decide where we are based on the descriptions. Would like to set up pics".
+- [x] Every "where are you?" list (all cubes incl. Reduction/Yau, megaminx family, pyraminxes, Square-1/2) now shows each step as a big picture of the puzzle with only what is already done in colour and the rest grey; the text is a short "Next: …" under it. Cubes get two views (from above and from below, so the white side shows). One line at the top explains coloured = done, grey = not done yet.
+- [x] What counts as done per step lives in `src/data/progress.ts` (one table; bigger megaminxes and pyraminxes worked out from their steps). Kept as example pictures (the shape matters, or "everything done but…"): Square-1 shape, Square-2 corner halves, big-cube / kilominx / Square-1 parity, megaminx "turn the grey corners".
+- [x] Checked on the simulators (`src/data/progress.test.ts`): a step's own moves never change anything its picture shows as done, and each step shows at least as much done as the one before.
+- Built, not confirmed on device.
+

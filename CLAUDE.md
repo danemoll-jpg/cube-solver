@@ -33,6 +33,9 @@
   Case pictures are drawn by undoing the case's first alg, so a picture can't
   disagree with its alg; `npm test` checks every alg.
 - The app shows **only the next step**, never a full solution.
+- "Where are you?" lists (v5.3, Dan: descriptions too hard): each step = the solved puzzle
+  with only what's done in colour, the rest grey (`src/data/progress.ts`, drawn by `src/pics.ts`,
+  checked in `src/data/progress.test.ts`); text is a short "Next: …" label.
 - Dan doesn't remember stage/alg names: every choice is made by picture of
   the cube state; every alg is shown as an animation. Names are small labels.
 - Reading the cube (3x3, `src/read/`, Round 2b): a straight-on **face

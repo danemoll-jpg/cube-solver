@@ -10,12 +10,22 @@ const BODY = "#1f2328";
  * full: everything · centres: only centre stickers · edges: centres and
  * edges (corners grey) · oll: top shows yellow-or-not, the rest real.
  */
-export type MaskN = "full" | "centres" | "edges" | "oll";
+/** v5.3 progress masks: none (only fixed middles), ud (white + yellow middles), ud3 (those + 3 white cross edges: left, back, right), c3 (all middles + those 3), cc (all middles + the whole white cross). */
+export type MaskN = "full" | "centres" | "edges" | "oll" | "none" | "ud" | "ud3" | "c3" | "cc";
 
 function colourOf(k: StickerN, N: number, mask: MaskN): string {
   const real = COLOURS[faceOfN(k.homeN)];
   const kind = kindN(k.home, N);
+  const M = N - 1, h = k.home;
+  const fixed = kind === "centre" && h.filter((v) => v === 0).length === 2; // the 5x5/7x7's fixed middle
+  const udCentre = kind === "centre" && k.homeN[1] !== 0;
+  const crossEdge = (sides: string) => kind === "edge" && h[1] === -M && ((sides.includes("L") && h[0] === -M) || (sides.includes("R") && h[0] === M) || (sides.includes("B") && h[2] === -M) || (sides.includes("F") && h[2] === M));
   switch (mask) {
+    case "none": return fixed ? real : GREY;
+    case "ud": return fixed || udCentre ? real : GREY;
+    case "ud3": return fixed || udCentre || crossEdge("LBR") ? real : GREY;
+    case "c3": return kind === "centre" || crossEdge("LBR") ? real : GREY;
+    case "cc": return kind === "centre" || crossEdge("LBRF") ? real : GREY;
     case "full": return real;
     case "centres": return kind === "centre" ? real : GREY;
     case "edges": return kind === "corner" ? GREY : real;
