@@ -19,11 +19,13 @@ const foundNote = flow.foundNote;
 /** The picture list for a puzzle (the 3x3's first screen is "show me your cube"). */
 const listRoute = (p: Puzzle) => `/${p.id}/pick`;
 /** Puzzles with a "Show me your cube" start screen (camera); the rest start at the pictures. */
-const SCANS = new Set(["3x3", "2x2"]);
+const SCANS = new Set(["3x3", "2x2", "4x4"]);
+/** Puzzles read side by side in scan order (scanflow2.ts): the 2x2 and the 4x4. */
+const SQUARE = new Set(["2x2", "4x4"]);
 
 registerSW({ immediate: true });
 /** Shown on the home screen; bump it with every build Dan should check. */
-const VERSION = "3.2";
+const VERSION = "3.3";
 
 const app = document.getElementById("app")!;
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
@@ -117,7 +119,7 @@ function home() {
   ).join("");
   const later = LATER.map((l) => `<div class="tile off" aria-disabled="true">${laterIcon(l.icon)}<span>${esc(l.name)}</span><small>later</small></div>`).join("");
   return `${header("Where was I?")}
-    <main><p class="lead">Which puzzle are you solving?</p><div class="tiles">${puzzles}${later}</div><p class="version">Version ${VERSION} — big cubes</p></main>`;
+    <main><p class="lead">Which puzzle are you solving?</p><div class="tiles">${puzzles}${later}</div><p class="version">Version ${VERSION} — 4x4 scan</p></main>`;
 }
 
 function laterIcon(kind: string) {
@@ -215,7 +217,9 @@ function render() {
   const p = pid ? findPuzzle(pid) : undefined;
   const st = p && sid ? p.stages.find((s) => s.id === sid) : undefined;
   const scan = p?.id === "3x3" && sid === "scan";
-  const scan2 = p?.id === "2x2" && sid === "scan";
+  const sq = !!p && SQUARE.has(p.id);
+  if (sq) flow2.use(p!.id);
+  const scan2 = sq && sid === "scan";
   if (!scan) flow.stopLoop();
   if (!scan2) flow2.stopLoop2();
   if (!scan && !scan2) stopCamera();
@@ -226,13 +230,13 @@ function render() {
     html = flow.scanScreen(header, kind);
     if (kind === "new") history.replaceState(null, "", "#/3x3/scan"); // a reload continues, not restarts
   }
-  else if (p.id === "2x2" && !sid) html = flow2.readStart2(header, isoSvg(solved(), 2, "full", "top", 120));
+  else if (sq && !sid) html = flow2.readStart2(header, solvedPic(p, 120));
   else if (scan2) {
     html = flow2.scanScreen2(header, kind);
-    if (kind === "new") history.replaceState(null, "", "#/2x2/scan");
+    if (kind === "new") history.replaceState(null, "", `#/${p.id}/scan`);
   }
-  else if (p.id === "2x2" && sid === "check") html = flow2.checkScreen2(header);
-  else if (p.id === "2x2" && sid === "found") html = flow2.foundScreen2(header);
+  else if (sq && sid === "check") html = flow2.checkScreen2(header);
+  else if (sq && sid === "found") html = flow2.foundScreen2(header);
   else if (p.id === "3x3" && sid === "smart") html = smart.screen(header);
   else if (p.id === "3x3" && sid === "check") html = flow.checkScreen(header);
   else if (p.id === "3x3" && sid === "found") html = flow.foundScreen(header);

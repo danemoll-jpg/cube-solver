@@ -17,3 +17,4 @@ export function judge2(r: GridRead, last?: RGB[]): Judgement2 {
   if (!clear) return { ok: false, clear, say: "Some stickers are hard to see (a shine, or too dark). Tilt the cube a little, or find more light." };
   return { ok: true, clear, say: "Hold still…" };
 }
+

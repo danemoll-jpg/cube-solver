@@ -5,8 +5,15 @@
 // cube a quarter to the left for the right, back and left sides. Then "Is
 // this your cube?" (tap to fix, red rings, never a different cube) and
 // straight on to the step.
+//
+// Round 6b: the same screens scan the 4x4 (16 dots). Its middles move, so
+// its sides are known by the same order. `use(pid)` picks the puzzle.
 import { COLOURS, isoSvg, llSvg } from "../cube/draw";
 import { applyAlg, type Face, type State } from "../cube/sim";
+import { isoSvgN } from "../cube/drawN";
+import { faceletsN, readFacesN, type ReadingN } from "../read/facesN";
+import { findStepN, routeForN, type FoundN } from "../read/stageN";
+import { noteFor } from "./scanflow";
 import type { RGB } from "../read/colour";
 import { FACELETS2, readFaces2, SLOTS2, type Reading2, type Scans2, type Slot2 } from "../read/faces2";
 import { cellCentres, findGrid, isUneven, nominalGrid, SCAN_SIZE, type Grid, type GridRead } from "../read/grid";
@@ -21,6 +28,13 @@ const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&l
 const CYCLE: Face[] = ["U", "D", "F", "B", "R", "L"];
 const STEADY_MS = 500, FRAME_MS = 110;
 
+/** Which puzzle these screens are for: the 2x2 or the 4x4. */
+let P: { pid: "2x2" | "4x4"; N: 2 | 4 } = { pid: "2x2", N: 2 };
+export function use(pid: string) { P = pid === "4x4" ? { pid: "4x4", N: 4 } : { pid: "2x2", N: 2 }; }
+const getRead = () => store.getReadSq(P.pid);
+const setRead = (r: store.SavedRead2 | null) => store.setReadSq(P.pid, r);
+type AnyReading = (Reading2 | ReadingN) & { doubtful: number[]; shown: Face[]; rescan: Slot2[] };
+
 let scans: Scans2 = {};
 let redo: Slot2 | null = null;
 let editing = false;
@@ -29,14 +43,14 @@ const NAME: Record<Slot2, string> = { top: "Top", front: "Front", right: "Right 
 
 /** Start screen of the 2x2. */
 export function readStart2(header: Header, solvedPic: string): string {
-  const last = store.getRead2();
-  const again = last ? `<a class="row small" href="#/2x2/check"><span>See what the app read last time<small>${esc(new Date(last.at).toLocaleString([], { weekday: "short", hour: "2-digit", minute: "2-digit" }))}</small></span></a>` : "";
-  return `${header("2x2 cube", "/")}<main>
+  const last = getRead();
+  const again = last ? `<a class="row small" href="#/${P.pid}/check"><span>See what the app read last time<small>${esc(new Date(last.at).toLocaleString([], { weekday: "short", hour: "2-digit", minute: "2-digit" }))}</small></span></a>` : "";
+  return `${header(`${P.pid} cube`, "/")}<main>
     <div class="hero">${solvedPic}
-      <p class="lead">Show me each side of your 2x2, one at a time, and I'll show you the next step.</p>
-      <a class="btn big" href="#/2x2/scan/new">📷 Show me your cube</a>
+      <p class="lead">Show me each side of your ${P.pid}, one at a time, and I'll show you the next step.</p>
+      <a class="btn big" href="#/${P.pid}/scan/new">📷 Show me your cube</a>
     </div>
-    <a class="row" href="#/2x2/pick"><span>Pick it myself from pictures<small>if the camera doesn't work</small></span></a>
+    <a class="row" href="#/${P.pid}/pick"><span>Pick it myself from pictures<small>if the camera doesn't work</small></span></a>
     ${again}</main>`;
 }
 
@@ -49,7 +63,7 @@ function ask(slot: Slot2): string {
   if (redo) return `Show me the <b>${NAME[slot].toLowerCase()}</b> again, held the same way as before.`;
   switch (slot) {
     case "top":
-      return `Hold the cube with the <b>white layer on the bottom</b> (if you've started it). Tip it so the <b>top</b> faces the camera, the side that faced you at the <b>bottom</b> of the square.`;
+      return `Hold the cube with the <b>white ${P.N === 2 ? "layer" : "side"} on the bottom</b> (if you've started it). Tip it so the <b>top</b> faces the camera, the side that faced you at the <b>bottom</b> of the square.`;
     case "front":
       return `Now hold it upright again, top on top, and show me the <b>side that faced you</b>.`;
     default:
@@ -67,14 +81,14 @@ function progress(): string {
 export function scanScreen2(header: Header, arg?: string): string {
   if (arg === "new") { scans = {}; redo = null; }
   else if (arg && (SLOTS2 as string[]).includes(arg)) {
-    const saved = store.getRead2();
+    const saved = getRead();
     if (saved) { scans = fromSaved(saved); redo = arg as Slot2; }
   }
   const slot = nextSlot() ?? "top";
-  const g = nominalGrid(SCAN_SIZE, 2), h = g.size / 2;
+  const g = nominalGrid(SCAN_SIZE, P.N), h = g.size / 2;
   const n = Object.keys(scans).length;
   const title = redo ? "Scan that side again" : `Side ${Math.min(5, n + 1)} of 5`;
-  return `${header(title, redo ? "/2x2/check" : "/2x2")}<main class="camera scan">
+  return `${header(title, redo ? `/${P.pid}/check` : `/${P.pid}`)}<main class="camera scan">
     <div class="ask"><p class="lead" id="ask">${ask(slot)}</p></div>
     <div class="viewfinder"><video id="video" autoplay playsinline muted></video>
       <svg class="guide" viewBox="0 0 ${SCAN_SIZE} ${SCAN_SIZE}" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
@@ -127,7 +141,7 @@ function setSay(html: string) {
 function drawDots(r: GridRead, ok: boolean) {
   const g = document.getElementById("dotg");
   if (!g) return;
-  const rad = (r.grid.size / 2) * 0.18;
+  const rad = (r.grid.size / P.N) * 0.18;
   g.innerHTML = cellCentres(r.grid).map(([x, y], k) => {
     const c = r.cells[k];
     const bad = c.kind === "bad" || isUneven(c);
@@ -139,7 +153,7 @@ function tick(video: HTMLVideoElement) {
   if (!document.body.contains(video)) { stopLoop2(); return; }
   const img = grab(video, video.videoWidth, video.videoHeight, SCAN_SIZE);
   if (!img) return;
-  const r = findGrid(img, last?.grid, 2);
+  const r = findGrid(img, last?.grid, P.N);
   last = r;
   const j = judge2(r, justTaken);
   drawDots(r, j.ok);
@@ -188,7 +202,7 @@ export async function onScanFile2(file: File) {
   const bmp = await fileImage(file);
   const img = grab(bmp, bmp.width, bmp.height, SCAN_SIZE);
   if (!img) return;
-  last = findGrid(img, undefined, 2);
+  last = findGrid(img, undefined, P.N);
   captureNow2();
 }
 
@@ -196,11 +210,11 @@ function finish() {
   stopLoop2();
   stopCamera();
   if (SLOTS2.some((s) => !scans[s])) return;
-  const prev = store.getRead2();
-  store.setRead2({ v: 1, at: redo && prev ? prev.at : Date.now(), scans: Object.fromEntries(SLOTS2.map((s) => [s, scans[s]!])), fixed: {} });
+  const prev = getRead();
+  setRead({ v: 1, at: redo && prev ? prev.at : Date.now(), scans: Object.fromEntries(SLOTS2.map((s) => [s, scans[s]!])), fixed: {} });
   redo = null;
   editing = false;
-  location.hash = "#/2x2/check";
+  location.hash = `#/${P.pid}/check`;
 }
 
 function fromSaved(s: store.SavedRead2): Scans2 {
@@ -209,27 +223,29 @@ function fromSaved(s: store.SavedRead2): Scans2 {
   return out;
 }
 
-function currentReading(): Reading2 | null {
-  const s = store.getRead2();
+function currentReading(): AnyReading | null {
+  const s = getRead();
   if (!s) return null;
-  try { return readFaces2(fromSaved(s), s.fixed as Record<number, Face>); } catch { return null; }
+  try { return P.N === 2 ? readFaces2(fromSaved(s), s.fixed as Record<number, Face>) : readFacesN(fromSaved(s), 4, s.fixed as Record<number, Face>); } catch { return null; }
 }
+const facelets = () => (P.N === 2 ? FACELETS2 : faceletsN(P.N));
 
-function faceSvg(r: Reading2, slot: Slot2, px = 104): string {
+function faceSvg(r: AnyReading, slot: Slot2, px = 104): string {
   const ring = new Set(r.doubtful);
-  const fixed = store.getRead2()?.fixed ?? {};
-  const parts = FACELETS2.filter((f) => f.slot === slot).map((f) => {
-    const x = 4 + (f.k & 1) * 47, y = 4 + (f.k >> 1) * 47;
+  const fixed = getRead()?.fixed ?? {};
+  const N = P.N, cell = 94 / N, w = cell - 2;
+  const parts = facelets().filter((f) => f.slot === slot).map((f) => {
+    const x = 4 + (f.k % N) * cell, y = 4 + Math.floor(f.k / N) * cell;
     const rg = ring.has(f.i);
-    return `<rect data-sticker2="${f.i}" class="tap" x="${x}" y="${y}" width="45" height="45" rx="5" fill="${COLOURS[(fixed[f.i] as Face) ?? r.shown[f.i]]}" stroke="${rg ? "#e11d48" : "#1f2328"}" stroke-width="${rg ? 3.5 : 1}"/>`;
+    return `<rect data-sticker2="${f.i}" class="tap" x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${w.toFixed(1)}" height="${w.toFixed(1)}" rx="${N > 2 ? 3 : 5}" fill="${COLOURS[(fixed[f.i] as Face) ?? r.shown[f.i]]}" stroke="${rg ? "#e11d48" : "#1f2328"}" stroke-width="${rg ? 3.5 : 1}"/>`;
   });
   return `<svg viewBox="0 0 101 101" width="${px}" height="${px}" role="img" aria-label="The side as the app read it"><rect width="101" height="101" rx="8" fill="#1f2328"/>${parts.join("")}</svg>`;
 }
 
 export function checkScreen2(header: Header): string {
-  const saved = store.getRead2();
+  const saved = getRead();
   const r = currentReading();
-  if (!saved || !r) return `${header("Your cube", "/2x2")}<main><p class="lead">Nothing scanned yet.</p><a class="btn" href="#/2x2/scan/new">📷 Show me your cube</a></main>`;
+  if (!saved || !r) return `${header("Your cube", `/${P.pid}`)}<main><p class="lead">Nothing scanned yet.</p><a class="btn" href="#/${P.pid}/scan/new">📷 Show me your cube</a></main>`;
   const fixedN = Object.keys(saved.fixed).length;
   let note = "";
   if (r.problem === "unreadable")
@@ -237,42 +253,53 @@ export function checkScreen2(header: Header): string {
   else if (r.problem === "check") note = `<p class="warn">I wasn't sure about the stickers with a <b>red ring</b>. Check them against your cube (tap one to change it).</p>`;
   const rows = SLOTS2.map((slot) => {
     const sc = saved.scans[slot];
-    const again = r.rescan.includes(slot) ? `<a class="chip small" href="#/2x2/scan/${slot}">Scan this side again</a>` : "";
+    const again = r.rescan.includes(slot) ? `<a class="chip small" href="#/${P.pid}/scan/${slot}">Scan this side again</a>` : "";
     return `<div class="side-row">${sc?.jpeg ? `<img src="${sc.jpeg}" alt="What the camera saw">` : `<span class="nopic"></span>`}${faceSvg(r, slot)}<div class="side-name"><b>${NAME[slot]}</b>${again}</div></div>`;
   }).join("");
   const blocked = r.problem === "unreadable";
-  return `${header("Is this your cube?", "/2x2")}<main class="check ${editing ? "editing" : ""}">
+  return `${header("Is this your cube?", `/${P.pid}`)}<main class="check ${editing ? "editing" : ""}">
     ${note}
     <p class="lead">What the camera saw (left) and the colours I read (right). Do they match your cube?</p>
     ${rows}${editing ? `<p class="hint-line">Tap a sticker that's wrong to change its colour.</p>` : ""}
     <div class="actions">
       <button type="button" class="btn big" data-yes2 ${blocked ? "disabled" : ""}>${blocked ? "Fix the red rings first" : "Yes, that's my cube"}</button>
       <button type="button" class="chip" data-edit2 aria-pressed="${editing}">${editing ? "Done fixing" : "Fix a colour"}${fixedN ? ` (${fixedN} fixed)` : ""}</button>
-      <a class="chip" href="#/2x2/scan/new">Scan the whole cube again</a>
+      <a class="chip" href="#/${P.pid}/scan/new">Scan the whole cube again</a>
     </div>
-    <p class="small-links"><button type="button" class="linkish" data-share2>Send what the app saw</button> · <a href="#/2x2/pick">Pick it myself</a></p>
+    <p class="small-links"><button type="button" class="linkish" data-share2>Send what the app saw</button> · <a href="#/${P.pid}/pick">Pick it myself</a></p>
   </main>`;
 }
 
 export function onSticker2(i: number) {
   editing = true;
-  const saved = store.getRead2();
+  const saved = getRead();
   const r = currentReading();
   if (!saved || !r) return;
   const now = (saved.fixed[i] as Face) ?? r.shown[i];
   saved.fixed[i] = CYCLE[(CYCLE.indexOf(now) + 1) % CYCLE.length];
-  store.setRead2(saved);
+  setRead(saved);
 }
 export function toggleEdit2() { editing = !editing; }
 
 /** "Yes, that's my cube": the step, with a note on how to hold the cube. */
 export function onYes2(): string {
   const r = currentReading();
-  if (!r) return "/2x2/scan/new";
-  if (r.problem === "unreadable") return "/2x2/check";
-  const f = findStep2(r.state);
+  if (!r) return `/${P.pid}/scan/new`;
+  if (r.problem === "unreadable") return `/${P.pid}/check`;
+  if (P.N === 4) {
+    let f: FoundN;
+    try { f = findStepN((r as ReadingN).state, 4, store.getMode("3x3")); }
+    catch {
+      store.setFound({ route: "/4x4/found", text: "I couldn't work out the step from these colours. Check them again, or pick it yourself from pictures.", at: Date.now() });
+      return "/4x4/found";
+    }
+    const route = routeForN(f);
+    store.setFound({ route, ...noteForN(f, r as ReadingN), at: Date.now() });
+    return route;
+  }
+  const f = findStep2((r as Reading2).state);
   const route = routeFor2(f);
-  store.setFound({ route, ...noteFor2(f, r.state), at: Date.now() });
+  store.setFound({ route, ...noteFor2(f, (r as Reading2).state), at: Date.now() });
   return route;
 }
 
@@ -299,25 +326,44 @@ export function noteFor2(f: Found2, s: State): { text: string; extra?: string } 
   }
 }
 
+/** The 4x4: which of the big-cube steps, or the 3x3 step it has become. */
+function noteForN(f: FoundN, r: ReadingN): { text: string; extra?: string } {
+  const pic = isoSvgN(r.state, 4, "full", 120);
+  switch (f.kind) {
+    case "centres":
+      return { text: `From your scan: the <b>middles</b> aren't all done yet (${f.done} of 6 sides have a one-colour middle). Build them next.`, extra: pic };
+    case "edges":
+      return { text: `From your scan: the middles are done ✓. Now <b>pair the edges</b> (${f.done} of 12 edges are paired).`, extra: pic };
+    case "parity":
+      return f.caseId === "oll-parity"
+        ? { text: `From your scan: <b>OLL parity</b> — one top edge is flipped, which can't happen on a 3x3. Hold that edge at the front, top on top.`, extra: pic }
+        : { text: `From your scan: <b>PLL parity</b> — two top edges are swapped, which can't happen on a 3x3. Hold them at the front and back.`, extra: pic };
+    case "three": {
+      const n = noteFor(f.found, f.cube);
+      return { ...n, text: `Middles and edges done ✓ — it's a 3x3 now. ${n.text}` };
+    }
+  }
+}
+
 export function foundScreen2(header: Header): string {
   const f = store.getFound();
-  return `${header("Your cube", "/2x2")}<main>
+  return `${header("Your cube", `/${P.pid}`)}<main>
     <div class="found big">${f?.extra ?? ""}<p>${f?.text ?? "Show me your cube first."}</p></div>
-    <div class="actions"><a class="btn" href="#/2x2/scan/new">📷 Show me the cube again</a><a class="chip" href="#/2x2/pick">Pick it myself</a></div>
+    <div class="actions"><a class="btn" href="#/${P.pid}/scan/new">📷 Show me the cube again</a><a class="chip" href="#/${P.pid}/pick">Pick it myself</a></div>
   </main>`;
 }
 
 export async function shareReading2(version: string) {
-  const saved = store.getRead2();
+  const saved = getRead();
   if (!saved) return;
   const r = currentReading();
   const json = JSON.stringify({
-    app: "where-was-i", version, kind: "face-scan-2x2", ...saved,
+    app: "where-was-i", version, kind: `face-scan-${P.pid}`, ...saved,
     photos: SLOTS2.map((s) => saved.scans[s]?.jpeg ?? ""), photoNames: SLOTS2,
     shown: r?.shown, problem: r?.problem, doubtful: r?.doubtful, conflicts: r?.conflicts,
     screen: [innerWidth, innerHeight], agent: navigator.userAgent,
   }, null, 1);
   const btn = document.querySelector<HTMLElement>("[data-share2]");
-  const how = await sendReport(json, `cube-scan-2x2-${new Date(saved.at).toISOString().slice(0, 16).replace(/[:T]/g, "-")}.json`, "What the cube app saw (2x2)");
+  const how = await sendReport(json, `cube-scan-${P.pid}-${new Date(saved.at).toISOString().slice(0, 16).replace(/[:T]/g, "-")}.json`, `What the cube app saw (${P.pid})`);
   if (btn && how === "pc") btn.textContent = "Sent to your PC ✓";
 }

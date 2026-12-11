@@ -10,9 +10,10 @@ import { dirname, join, resolve } from "node:path";
 const video = resolve(process.argv[2] ?? "test-photos/scan-video/normal.y4m");
 const out = process.argv[3] ?? "shots-tmp/scan";
 mkdirSync(out, { recursive: true });
-const two = video.includes("-2x2");
-const P = two ? "2x2" : "3x3";
-const expected = readFileSync(join(dirname(video), two ? "expected-2x2.txt" : "expected.txt"), "utf8").trim();
+const sq = video.match(/-(2x2|4x4)\.y4m$/)?.[1];
+const two = !!sq;
+const P = sq ?? "3x3";
+const expected = readFileSync(join(dirname(video), sq ? `expected-${sq}.txt` : "expected.txt"), "utf8").trim();
 const exe = ["C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe", "C:/Program Files/Microsoft/Edge/Application/msedge.exe"].find(existsSync);
 const base = process.env.BASE ?? "http://127.0.0.1:4173/";
 const browser = await chromium.launch({
