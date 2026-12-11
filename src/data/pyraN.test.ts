@@ -153,3 +153,22 @@ for (const p of [pyraminx6, pyraminx7]) describe(`${p.size}-layer pyraminx`, () 
     for (const x of pieces) for (const y of pieces) if (find(orbit, x) === find(orbit, y)) expect(find(linked, x), `${x} and ${y}`).toBe(find(linked, y));
   });
 });
+
+describe("pyraminx sizes Dan owns (3 and 5 along an edge)", () => {
+  it("each side is drawn on its own: 9 triangles (rows 1, 3, 5) and 25 (rows 1, 3, 5, 7, 9)", async () => {
+    const { netSvgP } = await import("../cube/drawP");
+    for (const [N, per] of [[3, 9], [5, 25]]) {
+      const svg = netSvgP(solvedP(N), N, "full");
+      const polys = svg.match(/<polygon/g)!.length;
+      expect(polys - 4, `${N} layers`).toBe(4 * per); // 4 dark side outlines + the stickers
+    }
+  });
+  it("the animation's puzzle has the same number per side", async () => {
+    const { getPuzzleGeometryByDesc } = await import("cubing/puzzle-geometry");
+    const desc5 = "t " + [1, 2, 3, 4].map((k) => `v ${(-1 + (4 * k) / 5).toFixed(6)}`).join(" ");
+    for (const [d, per] of [["t v 0.333333333333333 v 1.66666666666667", 9], [desc5, 25]] as const) {
+      const svg = getPuzzleGeometryByDesc(d, { allMoves: true }).generatesvg(800, 500, 10, false);
+      expect(svg.match(/<polygon/g)!.length / 4).toBe(per);
+    }
+  });
+});
