@@ -72,7 +72,7 @@ export interface ReadingN {
   rescan: Slot2[];
 }
 
-export function readFacesN(scans: ScansN, N: 4, fixed: Record<number, Face> = {}): ReadingN {
+export function readFacesN(scans: ScansN, N: 4 | 5, fixed: Record<number, Face> = {}): ReadingN {
   if (SLOTS2.some((s) => !scans[s])) throw new Error("need all five sides");
   const F = faceletsN(N);
   const samples: RGB[] = [], sideMax: number[] = [], uneven: boolean[] = [];
@@ -96,7 +96,7 @@ export function readFacesN(scans: ScansN, N: 4, fixed: Record<number, Face> = {}
   // yellowish (fake glare: s 0.37) is only ever unsure, never clear.
   const washedYellow = (c: RGB) => { const { h, s } = hsv(c); return h >= 40 && h <= 70 && s >= 0.25; };
   const clear = probs.map((q, i) => !!fixed[i] || (kinds[i] !== "bad" && q[argmax(q)] >= CLEAR_P && !(argmax(q) === "D" && washedYellow(samples[i]))));
-  const state = fit4(probs, F, N);
+  const state = fitN(probs, F, N);
   const col = new Map(state.map((k) => [key(k.pos, k.n), faceOfN(k.homeN)]));
   const fitColours = F.map((f) => col.get(key(f.pos, f.n))!);
   const read = probs.map(argmax);
@@ -109,7 +109,7 @@ export function readFacesN(scans: ScansN, N: 4, fixed: Record<number, Face> = {}
   return { N, samples, kinds, probs, state, shown, doubtful, conflicts, problem, rescan };
 }
 
-// ---------- fitting the pieces (4x4) ----------
+// ---------- fitting the pieces (4x4, and the 5x5 from Round 11) ----------
 type Piece = { pos: Vec; stickers: StickerN[] };
 function piecesOf(s: StateN, kind: (p: Vec) => boolean): Piece[] {
   const by = new Map<string, Piece>();
@@ -153,7 +153,7 @@ function wingWays(N: number): Map<string, Map<string, string>> {
   return out;
 }
 
-function fit4(probs: Probs, F: FaceletN[], N: number): StateN {
+function fitN(probs: Probs, F: FaceletN[], N: number): StateN {
   const M = N - 1;
   const AT = new Map(F.map((f) => [key(f.pos, f.n), f.i]));
   const lp = (pos: Vec, n: Vec, colour: Face) => { const fi = AT.get(key(pos, n)); return fi === undefined ? 0 : Math.log(Math.max(1e-6, probs[fi][colour])); };
@@ -218,7 +218,7 @@ function fit4(probs: Probs, F: FaceletN[], N: number): StateN {
   });
   // wings: one way round per (place, wing); best assignment
   const ways = wingWays(N);
-  const wings = piecesOf(sol, (p) => outer(p, M) === 2);
+  const wings = piecesOf(sol, (p) => outer(p, M) === 2 && !p.includes(0));
   const parse = (w: string) => w.split(";").map((x) => x.split(">").map((v) => v.split(",").map(Number) as Vec));
   const wingCost = wings.map((slot) => wings.map((piece) => {
     const w = ways.get(slot.pos.join())?.get(piece.pos.join());
@@ -231,12 +231,43 @@ function fit4(probs: Probs, F: FaceletN[], N: number): StateN {
     const piece = wings[wa[s]];
     for (const [n, hn] of parse(ways.get(slot.pos.join())!.get(piece.pos.join())!)) state.push({ pos: slot.pos, n, home: piece.pos, homeN: hn });
   });
-  // middles: 4 of each colour
+  // 5x5: the middle piece of each edge (it can flip in place, like a 3x3 edge)
+  const midges = piecesOf(sol, (p) => outer(p, M) === 2 && p.includes(0));
+  const ns2 = (p: Vec): Vec[] => [0, 1, 2].filter((a) => Math.abs(p[a]) === M).map((a) => { const n = [0, 0, 0] as Vec; n[a] = Math.sign(p[a]); return n; });
+  const midgeWay = (slot: Piece, piece: Piece) => {
+    const sn = ns2(slot.pos), pn = ns2(piece.pos);
+    const v = [0, 1].map((o) => sn.reduce((a, n, k) => a + lp(slot.pos, n, faceOfN(pn[(k + o) % 2])), 0));
+    return v[1] > v[0] ? 1 : 0;
+  };
+  const ga = hungarian(midges.map((slot) => midges.map((piece) => {
+    const sn = ns2(slot.pos), pn = ns2(piece.pos), o = midgeWay(slot, piece);
+    return (slot === piece ? -0.01 : 0) - sn.reduce((a, n, k) => a + lp(slot.pos, n, faceOfN(pn[(k + o) % 2])), 0);
+  })));
+  midges.forEach((slot, s) => {
+    const piece = midges[ga[s]], o = midgeWay(slot, piece), sn = ns2(slot.pos), pn = ns2(piece.pos);
+    sn.forEach((n, k) => state.push({ pos: slot.pos, n, home: piece.pos, homeN: pn[(k + o) % 2] }));
+  });
+  // middles, one group at a time (4x4: one group; 5x5: the corner-ish and the
+  // cross-ish ones, 4 of each colour each), and the 5x5's fixed middles: they
+  // turn only with the whole cube, so they're one of the 24 ways of holding it
+  const orbit = (k: StickerN) => k.pos.filter((v) => Math.abs(v) !== M).map(Math.abs).sort().join();
   const mids = sol.filter((k) => outer(k.pos, M) === 1);
-  const tokens = mids.map((k) => k); // a solved middle sticker of each colour, 4 per colour
-  const midCost = mids.map((slot) => tokens.map((t) => (t === slot ? -0.01 : 0) - lp(slot.pos, slot.n, faceOfN(t.homeN))));
-  const ma = hungarian(midCost);
-  mids.forEach((slot, s) => state.push({ pos: slot.pos, n: slot.n, home: tokens[ma[s]].home, homeN: tokens[ma[s]].homeN }));
+  for (const o of [...new Set(mids.map(orbit))]) {
+    const group = mids.filter((k) => orbit(k) === o);
+    if (o === "0,0") {
+      let bestHold: StateN = [], bestV = -Infinity;
+      for (const a of ["", "x", "x2", "x'", "z", "z'"]) for (const b of ["", "y", "y2", "y'"]) {
+        const held = applyAlgN(sol, `${a} ${b}`.trim(), N).filter((k) => outer(k.pos, M) === 1 && orbit(k) === "0,0");
+        const v = held.reduce((acc, k) => acc + lp(k.pos, k.n, faceOfN(k.homeN)), 0) + (a === "" && b === "" ? 0.01 : 0);
+        if (v > bestV) { bestV = v; bestHold = held; }
+      }
+      state.push(...bestHold);
+      continue;
+    }
+    const tokens = group; // a solved middle sticker of each colour, 4 per colour in this group
+    const ma = hungarian(group.map((slot) => tokens.map((t) => (t === slot ? -0.01 : 0) - lp(slot.pos, slot.n, faceOfN(t.homeN)))));
+    group.forEach((slot, s) => state.push({ pos: slot.pos, n: slot.n, home: tokens[ma[s]].home, homeN: tokens[ma[s]].homeN }));
+  }
   return state;
 }
 

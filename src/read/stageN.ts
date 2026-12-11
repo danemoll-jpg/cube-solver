@@ -11,12 +11,14 @@ import { findStep, routeFor, type Found } from "./stage";
 export type FoundN =
   | { kind: "centres"; done: number }
   | { kind: "edges"; done: number }
+  /** 5x5 (Round 11): the last edge's two outer halves swapped (its middle piece is fine) */
+  | { kind: "edge-flip" }
   | { kind: "parity"; caseId: "oll-parity" | "pll-parity"; cube: State }
   | { kind: "three"; found: Found; cube: State };
 
 const key = (p: Vec, n: Vec) => `${p.join(",")}|${n.join(",")}`;
 
-export function findStepN(s: StateN, N: 4, mode: Mode = "full"): FoundN {
+export function findStepN(s: StateN, N: 4 | 5, mode: Mode = "full"): FoundN {
   const M = N - 1;
   const col = new Map(s.map((k) => [key(k.pos, k.n), faceOfN(k.homeN)]));
   const at = (p: Vec, n: Vec) => col.get(key(p, n))!;
@@ -31,16 +33,21 @@ export function findStepN(s: StateN, N: 4, mode: Mode = "full"): FoundN {
   // edges: the halves of each edge show the same colours on each side
   const edgeSlots: Vec[] = [];
   for (const x of [-1, 0, 1]) for (const y of [-1, 0, 1]) for (const z of [-1, 0, 1]) if ([x, y, z].filter((v) => v !== 0).length === 2) edgeSlots.push([x, y, z]);
-  let paired = 0;
+  let paired = 0, flippedOuter = 0;
   const edgeColour = new Map<string, Face[]>();
   for (const e of edgeSlots) {
     const axis = e.findIndex((v) => v === 0);
     const ns = [0, 1, 2].filter((a) => e[a] !== 0).map((a) => { const n = [0, 0, 0] as Vec; n[a] = e[a]; return n; });
-    const wingPos = [-1, 1].map((t) => e.map((v, a) => (a === axis ? t : v * M)) as Vec);
+    // every piece along the edge: 4x4 two halves; 5x5 two halves and the middle piece
+    const along: number[] = [];
+    for (let t = -(M - 2); t <= M - 2; t += 2) along.push(t);
+    const wingPos = along.map((t) => e.map((v, a) => (a === axis ? t : v * M)) as Vec);
     const looks = wingPos.map((p) => ns.map((n) => at(p, n)).join(""));
-    if (looks[0] === looks[1]) paired++;
+    if (looks.every((l) => l === looks[0])) paired++;
+    else if (N === 5 && looks[0] === looks[2] && looks[0] === [...looks[1]].reverse().join("")) flippedOuter++;
     edgeColour.set(e.join(), ns.map((n) => at(wingPos[0], n)));
   }
+  if (N === 5 && paired === 11 && flippedOuter === 1) return { kind: "edge-flip" };
   if (paired < 12) return { kind: "edges", done: paired };
   // the 3x3 it has become
   const three: State = [];
@@ -58,7 +65,11 @@ export function findStepN(s: StateN, N: 4, mode: Mode = "full"): FoundN {
   try { cube = reHold(three); } catch { return { kind: "centres", done: centresDone }; }
   let found: Found;
   try { found = findStep(cube, mode); }
-  catch { return { kind: "parity", caseId: flipParity(cube) ? "oll-parity" : "pll-parity", cube }; }
+  catch (e) {
+    if (N === 5) throw e; // a paired 5x5 is always a real 3x3: these colours can't be right
+    return { kind: "parity", caseId: flipParity(cube) ? "oll-parity" : "pll-parity", cube };
+  }
+  if (N === 5) return { kind: "three", found, cube };
   // findStep can still give an answer with a flipped edge (e.g. a top that happens to match): check
   if (found.kind === "case" && (found.stage.startsWith("oll") || found.stage.startsWith("pll")) && flipParity(cube)) return { kind: "parity", caseId: "oll-parity", cube };
   if (found.kind === "case" && found.stage.startsWith("pll") && permParity(cube)) return { kind: "parity", caseId: "pll-parity", cube };
@@ -98,6 +109,7 @@ export function routeForN(f: FoundN, pid = "4x4"): string {
   switch (f.kind) {
     case "centres": return `/${pid}/centres`;
     case "edges": return `/${pid}/edges`;
+    case "edge-flip": return `/${pid}/edges/c/l2e-parity`;
     case "parity": return `/${pid}/parity/c/${f.caseId}`;
     case "three":
       return ["solved", "turn-top", "f2l-stuck"].includes(f.found.kind) ? `/${pid}/found` : routeFor(f.found);

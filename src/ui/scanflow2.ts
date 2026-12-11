@@ -29,9 +29,9 @@ const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&l
 const CYCLE: Face[] = ["U", "D", "F", "B", "R", "L"];
 const STEADY_MS = 500, FRAME_MS = 110;
 
-/** Which puzzle these screens are for: the 2x2 or the 4x4. */
-let P: { pid: "2x2" | "4x4"; N: 2 | 4 } = { pid: "2x2", N: 2 };
-export function use(pid: string) { P = pid === "4x4" ? { pid: "4x4", N: 4 } : { pid: "2x2", N: 2 }; }
+/** Which puzzle these screens are for: the 2x2, the 4x4 or (Round 11) the 5x5. */
+let P: { pid: "2x2" | "4x4" | "5x5"; N: 2 | 4 | 5 } = { pid: "2x2", N: 2 };
+export function use(pid: string) { P = pid === "4x4" ? { pid: "4x4", N: 4 } : pid === "5x5" ? { pid: "5x5", N: 5 } : { pid: "2x2", N: 2 }; }
 const getRead = () => store.getReadSq(P.pid);
 const setRead = (r: store.SavedRead2 | null) => store.setReadSq(P.pid, r);
 type AnyReading = (Reading2 | ReadingN) & { doubtful: number[]; shown: Face[]; rescan: Slot2[] };
@@ -227,7 +227,7 @@ function fromSaved(s: store.SavedRead2): Scans2 {
 function currentReading(): AnyReading | null {
   const s = getRead();
   if (!s) return null;
-  try { return P.N === 2 ? readFaces2(fromSaved(s), s.fixed as Record<number, Face>) : readFacesN(fromSaved(s), 4, s.fixed as Record<number, Face>); } catch { return null; }
+  try { return P.N === 2 ? readFaces2(fromSaved(s), s.fixed as Record<number, Face>) : readFacesN(fromSaved(s), P.N as 4 | 5, s.fixed as Record<number, Face>); } catch { return null; }
 }
 const facelets = () => (P.N === 2 ? FACELETS2 : faceletsN(P.N));
 
@@ -287,14 +287,14 @@ export function onYes2(): string {
   const r = currentReading();
   if (!r) return `/${P.pid}/scan/new`;
   if (r.problem === "unreadable") return `/${P.pid}/check`;
-  if (P.N === 4) {
+  if (P.N >= 4) {
     let f: FoundN;
-    try { f = findStepN((r as ReadingN).state, 4, store.getMode("3x3")); }
+    try { f = findStepN((r as ReadingN).state, P.N as 4 | 5, store.getMode("3x3")); }
     catch {
-      store.setFound({ route: "/4x4/found", text: "I couldn't work out the step from these colours. Check them again, or pick it yourself from pictures.", at: Date.now() });
-      return "/4x4/found";
+      store.setFound({ route: `/${P.pid}/found`, text: "I couldn't work out the step from these colours. Check them again, or pick it yourself from pictures.", at: Date.now() });
+      return `/${P.pid}/found`;
     }
-    const route = routeForN(f);
+    const route = routeForN(f, P.pid);
     store.setFound({ route, ...noteForN(f, r as ReadingN), at: Date.now() });
     return route;
   }
@@ -329,12 +329,14 @@ export function noteFor2(f: Found2, s: State): { text: string; extra?: string } 
 
 /** The 4x4: which of the big-cube steps, or the 3x3 step it has become. */
 function noteForN(f: FoundN, r: ReadingN): { text: string; extra?: string } {
-  const pic = isoSvgN(r.state, 4, "full", 120);
+  const pic = isoSvgN(r.state, r.N, "full", 120);
   switch (f.kind) {
     case "centres":
       return { text: `From your scan: the <b>middles</b> aren't all done yet (${f.done} of 6 sides have a one-colour middle). Build them next.`, extra: pic };
     case "edges":
       return { text: `From your scan: the middles are done ✓. Now <b>pair the edges</b> (${f.done} of 12 edges are paired).`, extra: pic };
+    case "edge-flip":
+      return { text: `From your scan: the middles are done ✓ and 11 edges are paired. The last edge's two outer halves are the wrong way round (its middle piece is fine): that's the <b>last-edge parity</b>. Hold that edge at the front, on top.`, extra: pic };
     case "parity":
       return f.caseId === "oll-parity"
         ? { text: `From your scan: <b>OLL parity</b> — one top edge is flipped, which can't happen on a 3x3. Hold that edge at the front, top on top.`, extra: pic }
