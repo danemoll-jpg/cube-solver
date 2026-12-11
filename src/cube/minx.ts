@@ -6,6 +6,8 @@
 import mega from "./minx/megaminx.json";
 import giga from "./minx/gigaminx.json";
 import tera from "./minx/teraminx.json";
+import master from "./minx/masterkilominx.json";
+import elite from "./minx/elitekilominx.json";
 
 type Orbit = { name: string; n: number; ori: number };
 type Geo = {
@@ -16,7 +18,7 @@ type Geo = {
 };
 export type MState = Record<string, { p: number[]; o: number[] }>;
 
-const GEOS: Record<string, Geo> = { megaminx: mega as unknown as Geo, gigaminx: giga as unknown as Geo, teraminx: tera as unknown as Geo };
+const GEOS: Record<string, Geo> = { megaminx: mega as unknown as Geo, gigaminx: giga as unknown as Geo, teraminx: tera as unknown as Geo, masterkilominx: master as unknown as Geo, elitekilominx: elite as unknown as Geo };
 export const geoOf = (puzzle: string): Geo => GEOS[puzzle];
 
 function compose(g: Geo, s: MState, t: Record<string, [number[], number[]]>): MState {

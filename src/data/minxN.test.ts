@@ -5,7 +5,7 @@ import { puzzles } from "cubing/puzzles";
 import { applyAlgM, coloursM, geoOf, parseAlgM, solvedM, type MState } from "../cube/minx";
 import { KPuzzle } from "cubing/kpuzzle";
 import { getPuzzleGeometryByDesc } from "cubing/puzzle-geometry";
-import { gigaminx, teraminx } from "./minxN";
+import { eliteKilominx, gigaminx, masterKilominx, teraminx } from "./minxN";
 
 const movedBy = (s: MState, P: string) => {
   const r = solvedM(P), out: Record<string, number[]> = {};
@@ -111,12 +111,49 @@ describe("teraminx", () => {
 
 describe("solve it like a megaminx", () => {
   it("outer turns keep every centre one colour; an inner layer breaks them (so the tip says outer only)", () => {
-    for (const P of ["gigaminx", "teraminx"]) {
+    for (const P of ["gigaminx", "teraminx", "masterkilominx", "elitekilominx"]) {
       const g = geoOf(P);
       const cap = (face: string) => g.polys.find((q) => q.face === face && g.orbits.find((o) => o.name === q.id.split("-")[0])!.n === 12)!.fill;
       const off = (a: string) => { const c = coloursM(applyAlgM(solvedM(P), a, P), P); return g.polys.filter((p) => p.id.startsWith("CENTERS") && c.get(p.id) !== cap(p.face)).length; };
       expect(off("U R F' L BR2 D"), P).toBe(0);
       expect(off("U 2U"), P).toBeGreaterThan(0);
+    }
+  });
+});
+
+describe.each([masterKilominx, eliteKilominx])("$name (Giga/Teraminx without the edge middles)", (pz) => {
+  const P = pz.twisty;
+  const kindOf = (st: (typeof pz.stages)[number]) => (st.caseMask as string).slice(2).split(",")[0];
+  const steps = pz.stages.filter((s) => s.cases && s.id !== "parity");
+  it("no middle piece on the edges, every other piece like the bigger puzzle", () => {
+    const full = geoOf(P === "masterkilominx" ? "gigaminx" : "teraminx");
+    expect(full.orbits.length - geoOf(P).orbits.length).toBe(1);
+    expect(geoOf(P).polys.length).toBe(full.polys.length - 60); // 30 edge middles, 2 stickers each
+  });
+  it("each step's alg: three pieces of its kind; it never moves pieces of earlier steps", () => {
+    steps.forEach((st, k) => {
+      const earlier = new Set(steps.slice(0, k).map(kindOf));
+      for (const c of st.cases!) {
+        const m = movedBy(applyAlgM(solvedM(P), c.algs[0], P), P);
+        expect(m[kindOf(st)]?.length, c.id).toBe(3);
+        for (const o of Object.keys(m)) expect(earlier.has(o), `${c.id} moved ${o}, solved earlier`).toBe(false);
+      }
+    });
+  });
+  it("parity: only the top-left and top-right edges swap, every piece of them, nothing else", () => {
+    const st = pz.stages.find((s) => s.id === "parity")!;
+    const s = applyAlgM(solvedM(P), st.cases![0].algs[0], P);
+    const m = movedBy(s, P);
+    const wings = P === "masterkilominx" ? ["EDGES"] : ["EDGES", "EDGES2"];
+    expect(Object.keys(m).sort()).toEqual(wings);
+    for (const o of wings) {
+      expect(m[o].length, o).toBe(4);
+      for (const i of m[o]) expect(s[o].p[s[o].p[i]], "a swap, not a cycle").toBe(i);
+      const ab = applyAlgM(solvedM(P), "U2'", P)[o].p; // the top-left edge's places go to the top-right's
+      const g = geoOf(P);
+      const faces = (i: number) => g.polys.filter((q) => q.id.startsWith(`${o}-l${i}-`)).map((q) => q.face).sort().join("/");
+      expect([...new Set(m[o].map(faces))].sort(), o).toEqual(["L/U", "R/U"]);
+      for (const i of m[o]) if (faces(i) === "L/U") expect(s[o].p[ab.indexOf(i)]).toBe(i);
     }
   });
 });
