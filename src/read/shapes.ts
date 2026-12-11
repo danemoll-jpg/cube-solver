@@ -1,0 +1,173 @@
+// Finding one straight-on side of any puzzle in the live camera picture
+// (Round 12: pyraminx, megaminx family, Square-1…). The same idea as the
+// cube's square grid (grid.ts), for any shape: a side is a list of sticker
+// cells (polygons in "side units", the side's outline 1 unit across) and an
+// outline. We search around the guide (size, position, a little tilt) for the
+// spot where every cell is an even patch of sticker colour and the outline
+// has a clear change just outside it (the puzzle's black body / the table).
+import { hsv, kindOf, type Kind } from "./classify";
+import { median, pixel, type Img, type RGB } from "./colour";
+
+export type Pt = [number, number];
+/** One side's drawing in side units, picture axes (x right, y down), centred on (0, 0). */
+export interface Layout {
+  cells: Pt[][];
+  outline: Pt[];
+  /** each cell's middle (where its dot goes) */
+  mids: Pt[];
+  /** half-width of the patch read around each middle */
+  r: number;
+}
+/** Where the side is in the picture: middle, size of one side unit in pixels, tilt. */
+export interface Place { cx: number; cy: number; size: number; rot: number }
+export interface ShapeCell { rgb: RGB; spread: number; slope: number; kind: Kind }
+export interface ShapeRead { place: Place; cells: ShapeCell[]; score: number; /** share of the outline with a clear change across it (0–1) */ edge: number }
+
+/** Analysis picture size (the middle square of the camera picture), as the cube scans. */
+export const SHAPE_SIZE = 200;
+/** The guide's size: one side unit is this share of the picture. */
+export const SHAPE_GUIDE = 0.62;
+
+export const centroid = (pts: Pt[]): Pt => [pts.reduce((s, p) => s + p[0], 0) / pts.length, pts.reduce((s, p) => s + p[1], 0) / pts.length];
+/** A layout from cell polygons and an outline: recentred on the outline and scaled to 1 unit across. */
+export function makeLayout(cells: Pt[][], outline: Pt[], rShare = 0.45): Layout {
+  const c = centroid(outline);
+  const xs = outline.map((p) => p[0]), ys = outline.map((p) => p[1]);
+  const span = Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys));
+  const f = (p: Pt): Pt => [(p[0] - c[0]) / span, (p[1] - c[1]) / span];
+  const cs = cells.map((poly) => poly.map(f)), ol = outline.map(f);
+  const mids = cs.map(centroid);
+  // the patch: a share of the smallest cell's inner radius (distance from middle to its nearest side)
+  const inner = Math.min(...cs.map((poly, k) => Math.min(...poly.map((a, i) => distToSeg(mids[k], a, poly[(i + 1) % poly.length])))));
+  return { cells: cs, outline: ol, mids, r: inner * rShare };
+}
+function distToSeg(p: Pt, a: Pt, b: Pt): number {
+  const dx = b[0] - a[0], dy = b[1] - a[1], L = dx * dx + dy * dy;
+  const t = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / L));
+  return Math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dy);
+}
+
+export const nominalPlace = (S = SHAPE_SIZE): Place => ({ cx: S / 2, cy: S / 2, size: S * SHAPE_GUIDE, rot: 0 });
+/** Picture point of a side-unit point. */
+export function toPic(pl: Place, [u, v]: Pt): Pt {
+  const cs = Math.cos(pl.rot), sn = Math.sin(pl.rot);
+  return [pl.cx + pl.size * (u * cs - v * sn), pl.cy + pl.size * (u * sn + v * cs)];
+}
+export const dotsOf = (L: Layout, pl: Place): Pt[] => L.mids.map((m) => toPic(pl, m));
+
+const P = [-1, -1 / 3, 1 / 3, 1];
+function patch(img: Img, pl: Place, m: Pt, r: number): { rgb: RGB; spread: number; slope: number } {
+  const px: RGB[] = [];
+  const quad = [0, 1, 2, 3].map(() => [0, 0, 0]);
+  P.forEach((a, ai) => P.forEach((b, bi) => {
+    const c = pixel(img, ...toPic(pl, [m[0] + a * r, m[1] + b * r]));
+    px.push(c);
+    const q = quad[(ai >> 1) * 2 + (bi >> 1)];
+    q[0] += c[0] / 4; q[1] += c[1] / 4; q[2] += c[2] / 4;
+  }));
+  const md = median(px);
+  let d = 0;
+  for (const p of px) d += Math.abs(p[0] - md[0]) + Math.abs(p[1] - md[1]) + Math.abs(p[2] - md[2]);
+  let slope = 0;
+  for (let i = 0; i < 4; i++) for (let j = i + 1; j < 4; j++)
+    slope = Math.max(slope, (Math.abs(quad[i][0] - quad[j][0]) + Math.abs(quad[i][1] - quad[j][1]) + Math.abs(quad[i][2] - quad[j][2])) / 3);
+  return { rgb: md, spread: d / px.length / 3, slope };
+}
+
+const diff = (a: RGB, b: RGB) => {
+  const sa = a[0] + a[1] + a[2] + 12, sb = b[0] + b[1] + b[2] + 12;
+  const chroma = Math.abs(a[0] / sa - b[0] / sb) + Math.abs(a[1] / sa - b[1] / sb) + Math.abs(a[2] / sa - b[2] / sb);
+  return chroma * 3 + Math.abs(sa - sb) / 255 * 0.5;
+};
+
+/** Points just inside and just outside the outline, in pairs (side units). */
+function borderPairs(L: Layout): [Pt, Pt][] {
+  const c = centroid(L.outline), out: [Pt, Pt][] = [];
+  const n = L.outline.length, per = Math.max(2, Math.round(12 / n));
+  for (let i = 0; i < n; i++) {
+    const a = L.outline[i], b = L.outline[(i + 1) % n];
+    for (let k = 1; k <= per; k++) {
+      const t = k / (per + 1), p: Pt = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+      // outward normal
+      let nx = b[1] - a[1], ny = -(b[0] - a[0]);
+      const l = Math.hypot(nx, ny); nx /= l; ny /= l;
+      if ((p[0] - c[0]) * nx + (p[1] - c[1]) * ny < 0) { nx = -nx; ny = -ny; }
+      // inside: the nearest cell middle (a sticker); outside: past the body's rim
+      const near = L.mids.reduce((best, m) => (Math.hypot(m[0] - p[0], m[1] - p[1]) < Math.hypot(best[0] - p[0], best[1] - p[1]) ? m : best));
+      out.push([near, [p[0] + nx * 0.07, p[1] + ny * 0.07]]);
+    }
+  }
+  return out;
+}
+const BORDER = new WeakMap<Layout, [Pt, Pt][]>();
+
+/** Score of one placement (lower = better) and its cells. */
+export function scorePlace(img: Img, L: Layout, pl: Place, nominal: Place): ShapeRead {
+  const raw = L.mids.map((m) => patch(img, pl, m, L.r));
+  const max = Math.max(...raw.map((c) => Math.max(...c.rgb)));
+  const cells: ShapeCell[] = raw.map((c) => ({ ...c, kind: kindOf(c.rgb, max) }));
+  const n = cells.length;
+  let s = 0;
+  for (const c of cells) {
+    s += (Math.min(1, c.spread / (hsv(c.rgb).v * 0.1 + 9)) * 0.5 * 9) / n; // even patches
+    if (c.kind === "bad") s += (0.6 * 9) / n; // grey/dark is table or body, not a sticker
+  }
+  let pairs = BORDER.get(L);
+  if (!pairs) { pairs = borderPairs(L); BORDER.set(L, pairs); }
+  let edge = 0;
+  for (const [i, o] of pairs) edge += Math.min(1, diff(pixel(img, ...toPic(pl, i)), pixel(img, ...toPic(pl, o))) / 0.35);
+  const edgeShare = edge / pairs.length;
+  s += (1 - edgeShare) * 2.5;
+  s += 0.6 * (Math.abs(Math.log(pl.size / nominal.size)) + (Math.abs(pl.cx - nominal.cx) + Math.abs(pl.cy - nominal.cy)) / nominal.size + Math.abs(pl.rot) / 0.4);
+  return { place: pl, cells, score: s, edge: edgeShare };
+}
+
+/** Best placement near the guide (and near last frame's, if any). */
+export function findShape(img: Img, L: Layout, prev?: Place): ShapeRead {
+  const nom = nominalPlace(img.width);
+  const D = nom.size;
+  const coarse: ShapeRead[] = [];
+  for (const ds of [0.8, 0.9, 1, 1.1, 1.22])
+    for (const dx of [-0.2, -0.1, 0, 0.1, 0.2])
+      for (const dy of [-0.2, -0.1, 0, 0.1, 0.2])
+        for (const rot of [-0.15, 0, 0.15]) coarse.push(scorePlace(img, L, { ...nom, cx: nom.cx + dx * D, cy: nom.cy + dy * D, size: nom.size * ds, rot }, nom));
+  if (prev) coarse.push(scorePlace(img, L, prev, nom));
+  coarse.sort((x, y) => x.score - y.score);
+  // small stickers (a pyraminx's) make the score bumpy: polish the best few, not just one
+  let best = coarse[0];
+  for (const start of coarse.slice(0, 5)) {
+    let cur = start, step = { s: 0.05, x: 0.05 * D, r: 0.07 };
+    for (let round = 0; round < 3; round++) {
+      const b: Place = cur.place;
+      for (const a of [-1, 0, 1])
+        for (const bx of [-1, 0, 1])
+          for (const by of [-1, 0, 1])
+            for (const c of [-1, 0, 1])
+              if (a || bx || by || c) {
+                const r = scorePlace(img, L, { ...b, cx: b.cx + bx * step.x, cy: b.cy + by * step.x, size: b.size * (1 + a * step.s), rot: b.rot + c * step.r }, nom);
+                if (r.score < cur.score) cur = r;
+              }
+      step = { s: step.s / 2, x: step.x / 2, r: step.r / 2 };
+    }
+    if (cur.score < best.score) best = cur;
+  }
+  return best;
+}
+
+/** Auto-capture gate (lower is better); measured on the fake scans of each puzzle (see its *.test.ts). */
+export const MAX_SHAPE_SCORE = 2.0;
+/** …and the outline must stand out from what's around it this much (a side half on the table doesn't). */
+export const MIN_SHAPE_EDGE = 0.85;
+
+/** The live scan's judgement of one frame (any shape): take it when the dots are clear, steady, and not the side just taken. */
+export interface JudgeShape { ok: boolean; clear: boolean; say: string }
+const close = (a: RGB, b: RGB, d: number) => Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) + Math.abs(a[2] - b[2]) < d;
+export function judgeShape(r: ShapeRead, last?: RGB[], what = "one side of the puzzle", maxScore = MAX_SHAPE_SCORE): JudgeShape {
+  const clear = r.cells.every((c) => c.kind !== "bad" && !isUnevenS(c));
+  if (r.score > maxScore || r.edge < MIN_SHAPE_EDGE) return { ok: false, clear, say: `Fill the outline with ${what}.` };
+  if (last && r.cells.every((c, k) => close(c.rgb, last[k], 70))) return { ok: false, clear, say: "Got that side ✓ Now turn it as the words above say." };
+  if (!clear) return { ok: false, clear, say: "Some stickers are hard to see (a shine, or too dark). Tilt it a little, or find more light." };
+  return { ok: true, clear, say: "Hold still…" };
+}
+/** Same rule as the cubes (grid.ts): a shine or an edge in the patch makes it unsure. */
+export const isUnevenS = (c: { rgb: RGB; spread: number; slope: number }) => c.slope > 15 || c.spread > 0.5 * (0.16 * hsv(c.rgb).v + 10);

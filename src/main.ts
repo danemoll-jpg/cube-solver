@@ -11,6 +11,8 @@ import { stopCamera } from "./ui/camera";
 import * as flow from "./ui/scanflow";
 import * as smart from "./ui/smart";
 import * as flow2 from "./ui/scanflow2";
+import * as flowX from "./ui/scanflowX";
+import { pyraDef } from "./ui/scanDefs";
 import { chunkLine, chunksHtml } from "./ui/chunks";
 import { casePic, minx, progressSvgs, solvedPic, sq1, stagePic } from "./pics";
 const foundNote = flow.foundNote;
@@ -18,13 +20,15 @@ const foundNote = flow.foundNote;
 /** The picture list for a puzzle (the 3x3's first screen is "show me your cube"). */
 const listRoute = (p: Puzzle) => `/${p.id}/pick`;
 /** Puzzles with a "Show me your cube" start screen (camera); the rest start at the pictures. */
-const SCANS = new Set(["3x3", "2x2", "4x4", "5x5"]);
+const SCANS = new Set(["3x3", "2x2", "4x4", "5x5", "pyraminx"]);
 /** Puzzles read side by side in scan order (scanflow2.ts): the 2x2 and the 4x4. */
 const SQUARE = new Set(["2x2", "4x4", "5x5"]);
+/** Other puzzles with a camera scan (scanflowX.ts, Round 12), by their scan description. */
+const SHAPED: Record<string, () => flowX.ScanDef> = { pyraminx: () => pyraDef("pyraminx", 3) };
 
 registerSW({ immediate: true });
 /** Shown on the home screen; bump it with every build Dan should check. */
-const VERSION = "5.3";
+const VERSION = "5.4";
 
 const app = document.getElementById("app")!;
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
@@ -98,7 +102,7 @@ function home() {
   ).join("");
   const later = LATER.map((l) => `<div class="tile off" aria-disabled="true">${laterIcon(l.icon)}<span>${esc(l.name)}</span><small>later</small></div>`).join("");
   return `${header("Where was I?")}
-    <main><p class="lead">Which kind of puzzle are you solving?</p><div class="tiles">${groups}${later}</div><p class="version">Version ${VERSION} — pick your step by picture</p></main>`;
+    <main><p class="lead">Which kind of puzzle are you solving?</p><div class="tiles">${groups}${later}</div><p class="version">Version ${VERSION} — photo scan for the pyraminx</p></main>`;
 }
 
 function groupScreen(id: string) {
@@ -239,9 +243,13 @@ function render() {
   const sq = !!p && SQUARE.has(p.id);
   if (sq) flow2.use(p!.id);
   const scan2 = sq && sid === "scan";
+  const shaped = !!p && !!SHAPED[p.id];
+  if (shaped) flowX.use(SHAPED[p!.id]());
+  const scanX = shaped && sid === "scan";
+  if (!scanX) flowX.stopLoopX();
   if (!scan) flow.stopLoop();
   if (!scan2) flow2.stopLoop2();
-  if (!scan && !scan2) stopCamera();
+  if (!scan && !scan2 && !scanX) stopCamera();
   if (p && p.size > 3 && p.shape !== "pyraminx") store.setBigFrom(p.id);
   else if (!p || p.id === "2x2") store.setBigFrom(null);
   let html: string;
@@ -257,6 +265,13 @@ function render() {
     html = flow2.scanScreen2(header, kind);
     if (kind === "new") history.replaceState(null, "", `#/${p.id}/scan`);
   }
+  else if (shaped && !sid) html = flowX.readStartX(header, solvedPic(p, 120));
+  else if (scanX) {
+    html = flowX.scanScreenX(header, kind);
+    if (kind === "new") history.replaceState(null, "", `#/${p.id}/scan`);
+  }
+  else if (shaped && sid === "check") html = flowX.checkScreenX(header);
+  else if (shaped && sid === "found") html = flowX.foundScreenX(header);
   else if (sq && sid === "check") html = flow2.checkScreen2(header);
   else if (sq && sid === "found") html = flow2.foundScreen2(header);
   else if (p.id === "3x3" && sid === "smart") html = smart.screen(header);
@@ -279,6 +294,7 @@ function render() {
   keepScroll = false;
   if (scan) flow.startScanScreen();
   if (scan2) void flow2.startScanScreen2();
+  if (scanX) void flowX.startScanScreenX();
   const holder = document.getElementById("player");
   const tw = p?.twisty;
   if (holder && p && tw && tw === "square2") holder.innerHTML = `<p class="loading">No animation for the Square-2 (the animation library can't show it): follow the moves above, one at a time.</p>`;
@@ -314,6 +330,12 @@ app.addEventListener("click", (e) => {
   if (t.closest("[data-capture]")) { flow.captureNow(); return; }
   if (t.closest("[data-notbig]")) { store.setBigFrom(null); keepScroll = true; render(); return; }
   if (t.closest("[data-capture2]")) { flow2.captureNow2(); return; }
+  if (t.closest("[data-capturex]")) { flowX.captureNowX(); return; }
+  const stickerX = t.closest<SVGElement>("[data-stickerx]");
+  if (stickerX) { flowX.onStickerX(+stickerX.dataset.stickerx!); keepScroll = true; render(); return; }
+  if (t.closest("[data-editx]")) { flowX.toggleEditX(); keepScroll = true; render(); return; }
+  if (t.closest("[data-yesx]")) { location.hash = "#" + flowX.onYesX(); return; }
+  if (t.closest("[data-sharex]")) { void flowX.shareReadingX(VERSION); return; }
   const sticker2 = t.closest<SVGElement>("[data-sticker2]");
   if (sticker2 && document.querySelector("main.check")) { flow2.onSticker2(+sticker2.dataset.sticker2!); keepScroll = true; render(); return; }
   if (t.closest("[data-edit2]")) { flow2.toggleEdit2(); keepScroll = true; render(); return; }
@@ -351,6 +373,7 @@ app.addEventListener("change", async (e) => {
   }
   if (t.dataset.scanfile !== undefined && t.files?.[0]) await flow.onScanFile(t.files[0]);
   if (t.dataset.scanfile2 !== undefined && t.files?.[0]) await flow2.onScanFile2(t.files[0]);
+  if (t.dataset.scanfilex !== undefined && t.files?.[0]) await flowX.onScanFileX(t.files[0]);
 });
 
 smart.init(() => { keepScroll = true; render(); }, VERSION);

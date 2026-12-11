@@ -11,9 +11,11 @@ const video = resolve(process.argv[2] ?? "test-photos/scan-video/normal.y4m");
 const out = process.argv[3] ?? "shots-tmp/scan";
 mkdirSync(out, { recursive: true });
 const sq = video.match(/-(2x2|4x4)\.y4m$/)?.[1];
+// shaped scans (Round 12): <pid>-<scene>.y4m from make-shape-video.ts
+const shaped = video.match(/[\\/](pyraminx|[a-z0-9]+minx|sq1|sq2)-[a-z-]+\.y4m$/)?.[1];
 const two = !!sq;
-const P = sq ?? "3x3";
-const expected = readFileSync(join(dirname(video), sq ? `expected-${sq}.txt` : "expected.txt"), "utf8").trim();
+const P = sq ?? shaped ?? "3x3";
+const expected = readFileSync(join(dirname(video), sq || shaped ? `expected-${P}.txt` : "expected.txt"), "utf8").trim();
 const exe = ["C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe", "C:/Program Files/Microsoft/Edge/Application/msedge.exe"].find(existsSync);
 const base = process.env.BASE ?? "http://127.0.0.1:4173/";
 const browser = await chromium.launch({
@@ -34,7 +36,7 @@ while (Date.now() - t0 < 60_000) {
   if (hash === `#/${P}/check`) break;
   const say = await page.locator("#say").textContent().catch(() => "");
   if (say) says.add(say.trim());
-  const dbg = await page.evaluate(() => window.__scan).catch(() => null);
+  const dbg = await page.evaluate(() => window.__scan ?? window.__scanx).catch(() => null);
   if (dbg && process.env.DEBUG) console.log(JSON.stringify(dbg));
   if (shot < 3 && Date.now() - t0 > 2500 + shot * 3000) await page.screenshot({ path: `${out}/scan-${++shot}.png` });
   await page.waitForTimeout(250);
@@ -45,8 +47,8 @@ await page.screenshot({ path: `${out}/check.png`, fullPage: true });
 let route = "(no check screen)";
 let rings = -1;
 if (atCheck) {
-  rings = await page.locator('rect[stroke="#e11d48"]').count();
-  const yes = page.locator(two ? "[data-yes2]" : "[data-yes]");
+  rings = await page.locator('[stroke="#e11d48"]').count();
+  const yes = page.locator(shaped ? "[data-yesx]" : two ? "[data-yes2]" : "[data-yes]");
   if (await yes.isEnabled()) { await yes.click(); await page.waitForTimeout(2500); route = (await page.evaluate(() => location.hash)).slice(1); }
   else route = "(Yes disabled: red rings)";
   await page.screenshot({ path: `${out}/step.png`, fullPage: true });

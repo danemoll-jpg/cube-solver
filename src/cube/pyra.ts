@@ -144,3 +144,6 @@ export function kindP(pos: V3, N: number): "tip" | "middle" | "edge" | "centre" 
   if (far === 3) return "middle";
   return far === 2 ? "edge" : "centre";
 }
+
+/** The whole pyraminx turned 120° about corner c (held another way; for tests and the scan). */
+export const wholeP = (s: PState, c: Corner): PState => s.map((k) => ({ ...k, pos: rot(k.pos, c), side: rotSide(k.side, c) }));

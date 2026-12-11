@@ -450,3 +450,9 @@ Dan, 2026-12-11: "little complicated to decide where we are based on the descrip
 - [x] Checked on the simulators (`src/data/progress.test.ts`): a step's own moves never change anything its picture shows as done, and each step shows at least as much done as the one before.
 - Built, not confirmed on device.
 
+
+## Round 13 — photo scans for every puzzle (v5.4 on)
+Dan, 2026-12-11: "well specifically I meant to be able to take the pic", then "doesnt matter just do them all in any order".
+Same style as the cube scans: one side at a time, straight on, an outline with live dots, auto-capture, then "Is this your puzzle?" with red rings and tap-to-fix (never a different puzzle), then the step.
+- [x] **Pyraminx (3 layers), v5.4.** Four sides by order: front (tip up), a third to the left twice, then tipped back so the bottom faces the camera, pointing down. Pieces fitted (tips and the pieces under them turn in place; edges swap and flip), held any of the 12 ways. Steps: tips → middles → bottom → last edges → solved. Generic code for any shape of side: `src/read/shapes.ts` (finder), `src/ui/scanflowX.ts` (screens), `src/ui/scanDefs.ts` (per puzzle), `src/read/pyraScan.ts` (pyraminx, any layers). Fake photos (`src/read/scanP.test.ts`, 42 pyraminxes per scene): normal 100% right step; dim 97.6% (1 "scan again"); glare 2.4% + 92.9% right with red rings (shine makes stickers unsure); off the guide 64.3% + 1 ringed, 14 "scan again"; **0 confidently wrong anywhere**; empty table never taken. Browser check with a fake camera (`scripts/make-shape-video.ts` + `npm run scan:check -- test-photos/scan-video/pyraminx-normal.y4m`): normal and dim → right step; a shine that never moves isn't taken ("Take it now" is there); a side shown far off the outline is skipped and the next side taken in its place → red rings, Yes disabled. Built, not confirmed on device.
+- [ ] 5-layer pyraminx · 6x6/7x7 · Megaminx family · Square-1/2.

@@ -1,0 +1,49 @@
+// A fake camera video for the shaped scans (Round 12, headless browser check):
+// a table, then each side of a known puzzle in scan order, with gaps while
+// it's turned. Writes <dir>/<pid>-<scene>.y4m and expected-<pid>.txt.
+// Run: npx vite-node scripts/make-shape-video.ts -- [dir] [scene] [pyraminx]
+import { mkdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { applyAlgP, solvedP, type Side } from "../src/cube/pyra";
+import { faceletsP, findStepP3, layoutP, SLOTSP, truthP } from "../src/read/pyraScan";
+import { renderShape } from "../src/read/synthshape";
+import { renderEmpty, rng, type Scene } from "../src/read/synthface";
+import type { Img, RGB } from "../src/read/colour";
+
+const args = process.argv.slice(2).filter((a) => a !== "--");
+const dir = args[0] ?? "test-photos/scan-video";
+const scene = (args[1] ?? "normal") as Scene;
+const pid = args[2] ?? "pyraminx";
+mkdirSync(dir, { recursive: true });
+const R = rng(2027);
+const PLASTIC: Record<Side, RGB> = { F: [40, 170, 70], L: [222, 40, 40], R: [30, 90, 200], D: [240, 210, 20] };
+const N = 3, s = applyAlgP(solvedP(N), "R U R' U' L' U' L", N), truth = truthP(s, N);
+const f = findStepP3(s);
+const expected = f.kind === "solved" ? `/${pid}/found` : `/${pid}/${f.stage}`;
+const sides: Img[] = SLOTSP.map((slot) => renderShape(layoutP(slot, N), faceletsP(N).filter((x) => x.slot === slot).map((x) => PLASTIC[truth[x.i]]), R, { scene }));
+
+const FPS = 10, UP = 2;
+const frames: Img[] = [];
+const hold = (img: Img, secs: number) => { for (let i = 0; i < secs * FPS; i++) frames.push(img); };
+hold(renderEmpty(R), 1.5);
+for (const img of sides) { hold(img, 2.5); hold(renderEmpty(R), 0.8); }
+const W = 200 * UP;
+const parts: Buffer[] = [Buffer.from(`YUV4MPEG2 W${W} H${W} F${FPS}:1 Ip A1:1 C420jpeg\n`)];
+for (const img of frames) {
+  const Y = Buffer.alloc(W * W), U = Buffer.alloc((W / 2) * (W / 2)), V = Buffer.alloc((W / 2) * (W / 2));
+  for (let y = 0; y < W; y++)
+    for (let x = 0; x < W; x++) {
+      const o = (Math.floor(y / UP) * img.width + Math.floor(x / UP)) * 4;
+      const r = img.data[o], g = img.data[o + 1], b = img.data[o + 2];
+      Y[y * W + x] = Math.max(0, Math.min(255, 0.299 * r + 0.587 * g + 0.114 * b));
+      if (x % 2 === 0 && y % 2 === 0) {
+        const k = (y / 2) * (W / 2) + x / 2;
+        U[k] = Math.max(0, Math.min(255, 128 - 0.168736 * r - 0.331264 * g + 0.5 * b));
+        V[k] = Math.max(0, Math.min(255, 128 + 0.5 * r - 0.418688 * g - 0.081312 * b));
+      }
+    }
+  parts.push(Buffer.from("FRAME\n"), Y, U, V);
+}
+writeFileSync(join(dir, `${pid}-${scene}.y4m`), Buffer.concat(parts));
+writeFileSync(join(dir, `expected-${pid}.txt`), expected + "\n");
+console.log(`wrote ${pid}-${scene}.y4m (${frames.length} frames), expected ${expected}`);

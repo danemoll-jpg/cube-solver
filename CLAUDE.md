@@ -78,6 +78,13 @@
   (one layer), "1-2U" (layers 1–2), "1U" (tip) — identical in cubing.js's
   puzzle-geometry (`player.ts` builds the description); never bare "U" there.
   Algs are commutators from `scripts/pyra-search.ts`.
+- Photo scans for non-cube puzzles (Round 13, v5.4 on): `src/read/shapes.ts` finds any
+  shape of side (cells as polygons; gate = score + outline contrast), `src/ui/scanflowX.ts`
+  is the screens, `src/ui/scanDefs.ts` says per puzzle the sides in order, how to read
+  and which step. Pyraminx (`src/read/pyraScan.ts`): front tip up, a third left twice,
+  then the bottom pointing down; fake-photo accuracy in `src/read/scanP.test.ts`;
+  browser check: `npx vite-node scripts/make-shape-video.ts -- test-photos/scan-video normal pyraminx`
+  then `npm run scan:check -- test-photos/scan-video/pyraminx-normal.y4m`.
 - Smart cube (3x3, `src/smart/`, `src/ui/smart.ts`, Round 3): the cube's
   54-letter string is white-top/red-right; `facelets.ts` turns it into the
   app's cube (z2: white↔yellow, red↔orange). Moves are followed and the step
