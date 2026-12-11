@@ -2,8 +2,9 @@
 import type { Mask as Mask3 } from "../cube/draw";
 import type { MaskN } from "../cube/drawN";
 import type { MaskP } from "../cube/drawP";
+import type { MaskM } from "../cube/drawM";
 /** Which stickers a picture colours (3x3/2x2 masks, or big-cube masks). */
-export type Mask = Mask3 | MaskN | MaskP;
+export type Mask = Mask3 | MaskN | MaskP | MaskM;
 
 /** How a picture is drawn: looking down at the top, looking at the bottom (cube turned over), or 3D from above. */
 export type View = "ll" | "bottom" | "iso";
@@ -60,9 +61,9 @@ export interface Puzzle {
   id: string;
   name: string;
   /** cubing.js puzzle id for animations. */
-  twisty: "3x3x3" | "2x2x2" | "4x4x4" | "5x5x5" | "6x6x6" | "7x7x7" | "pyraminx";
+  twisty: "3x3x3" | "2x2x2" | "4x4x4" | "5x5x5" | "6x6x6" | "7x7x7" | "pyraminx" | "megaminx";
   /** Cube unless said (the pyraminx is drawn and simulated differently). */
-  shape?: "cube" | "pyraminx";
+  shape?: "cube" | "pyraminx" | "megaminx";
   size: 2 | 3 | 4 | 5 | 6 | 7;
   method: string;
   stages: Stage[];

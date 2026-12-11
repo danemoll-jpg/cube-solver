@@ -3,6 +3,8 @@ import { registerSW } from "virtual:pwa-register";
 import { isoSvg, llSvg, type Mask as Mask3 } from "./cube/draw";
 import { isoSvgN, llSvgN, type MaskN } from "./cube/drawN";
 import { netSvgP, type MaskP } from "./cube/drawP";
+import { netSvgM, type MaskM } from "./cube/drawM";
+import { applyAlgM, caseStateM, solvedM } from "./cube/minx";
 import { applyAlgP, caseStateP, solvedP } from "./cube/pyra";
 import { applyAlgN, caseStateN, solvedN, type StateN } from "./cube/simN";
 import { headlights, ollEdgeShape, f2lGroup } from "./cube/ll";
@@ -27,13 +29,14 @@ const SQUARE = new Set(["2x2", "4x4"]);
 
 registerSW({ immediate: true });
 /** Shown on the home screen; bump it with every build Dan should check. */
-const VERSION = "4.0";
+const VERSION = "4.1";
 
 const app = document.getElementById("app")!;
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
 
 // ---------- pictures ----------
-const small = (p: Puzzle) => p.size <= 3 && p.shape !== "pyraminx";
+const small = (p: Puzzle) => p.size <= 3 && !p.shape?.match(/pyraminx|megaminx/);
+const minx = (p: Puzzle) => p.shape === "megaminx";
 const pyra = (p: Puzzle) => p.shape === "pyraminx";
 function draw(p: Puzzle, s: State, view: View, mask: Mask, px: number) {
   const size = p.size as 2 | 3, m = mask as Mask3;
@@ -46,17 +49,19 @@ function drawBig(p: Puzzle, s: StateN, view: View, mask: Mask, px: number) {
   return view === "ll" ? llSvgN(s, p.size, mask as MaskN, px) : isoSvgN(s, p.size, mask as MaskN, px);
 }
 const stagePic = (p: Puzzle, st: Stage, px = 96) =>
+  minx(p) ? netSvgM(applyAlgM(solvedM(), st.picture.setup), st.picture.mask as MaskM, px * 1.7) :
   pyra(p) ? netSvgP(applyAlgP(solvedP(p.size), st.picture.setup, p.size), p.size, st.picture.mask as MaskP, px * 1.15) :
   small(p)
     ? draw(p, applyAlg(solved(), st.picture.setup), st.picture.view, st.picture.mask, px)
     : drawBig(p, applyAlgN(solvedN(p.size), st.picture.setup, p.size), st.picture.view, st.picture.mask, px);
 const casePic = (p: Puzzle, st: Stage, c: AlgCase, px = 96, mask?: Mask) =>
+  minx(p) ? netSvgM(caseStateM(c.algs[0]), (mask ?? st.caseMask ?? "full") as MaskM, px * 1.7) :
   pyra(p) ? netSvgP(caseStateP(c.algs[0], p.size), p.size, (mask ?? st.caseMask ?? "full") as MaskP, px * 1.15) :
   small(p)
     ? draw(p, caseState(c.algs[0]), st.caseView ?? "ll", mask ?? st.caseMask ?? "full", px)
     : drawBig(p, caseStateN(c.algs[0], p.size), st.caseView ?? "ll", mask ?? st.caseMask ?? "full", px);
 /** A solved puzzle, for the home screen. */
-const solvedPic = (p: Puzzle, px: number) => (pyra(p) ? netSvgP(solvedP(p.size), p.size, "full", px) : small(p) ? isoSvg(solved(), p.size as 2 | 3, "full", "top", px) : isoSvgN(solvedN(p.size), p.size, "full", px));
+const solvedPic = (p: Puzzle, px: number) => (minx(p) ? netSvgM(solvedM(), "full", px * 1.3) : pyra(p) ? netSvgP(solvedP(p.size), p.size, "full", px) : small(p) ? isoSvg(solved(), p.size as 2 | 3, "full", "top", px) : isoSvgN(solvedN(p.size), p.size, "full", px));
 
 // ---------- picture groups (the "which shape?" question) ----------
 interface Group { id: string; text: string; mask: Mask; cases: AlgCase[] }
@@ -124,7 +129,7 @@ function home() {
   ).join("");
   const later = LATER.map((l) => `<div class="tile off" aria-disabled="true">${laterIcon(l.icon)}<span>${esc(l.name)}</span><small>later</small></div>`).join("");
   return `${header("Where was I?")}
-    <main><p class="lead">Which puzzle are you solving?</p><div class="tiles">${puzzles}${later}</div><p class="version">Version ${VERSION} — Pyraminx 3 and 5 layers</p></main>`;
+    <main><p class="lead">Which puzzle are you solving?</p><div class="tiles">${puzzles}${later}</div><p class="version">Version ${VERSION} — Megaminx</p></main>`;
 }
 
 function laterIcon(kind: string) {
@@ -201,7 +206,7 @@ function caseGrid(p: Puzzle, st: Stage, cases: AlgCase[], route: string, back: s
     .map((c) => `<a class="case" href="#/${p.id}/${st.id}/c/${c.id}">${casePic(p, st, c, 104)}<small>${esc(c.label)}</small></a>`)
     .join("");
   const tips = st.tips && cases === st.cases ? `<details class="tips-box"><summary>Tips</summary><ul class="tips">${st.tips.map((t) => `<li>${esc(t)}</li>`).join("")}</ul></details>` : "";
-  return `${header(st.title, back, route)}<main>${pinnedBanner(route)}<p class="lead">${esc(turn)}</p><div class="cases">${tiles}</div>${parityExtras(p, st)}${tips}</main>`;
+  return `${header(st.title, back, route)}<main>${pinnedBanner(route)}<p class="lead">${esc(turn)}</p><div class="cases${minx(p) ? " wide" : ""}">${tiles}</div>${parityExtras(p, st)}${tips}</main>`;
 }
 
 function card(p: Puzzle, st: Stage, c: AlgCase | null) {

@@ -34,6 +34,8 @@ small { color: var(--muted); font-size: 12px; }
 .row svg { flex: none; }
 .row.small { margin-top: 8px; }
 .cases { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 8px; }
+.cases.wide { grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); }
+.cases.wide svg, .case-head svg, .row svg { max-width: 100%; height: auto; }
 .case { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 8px 4px 6px; display: flex; flex-direction: column; align-items: center; gap: 2px; }
 .case-head { display: flex; gap: 14px; align-items: center; background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 12px; }
 .hint { margin: 0 0 6px; font-size: 15px; }
