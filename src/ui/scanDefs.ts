@@ -5,6 +5,7 @@ import type { Side } from "../cube/pyra";
 import { findStepP3, findStepPN, layoutP, readPyra, SLOTSP, type ScansP } from "../read/pyraScan";
 import type { Puzzle } from "../data/types";
 import type { ScanDef } from "./scanflowX";
+import { cellsPerSide, findStepMega, findStepMinxN, layoutM, readMinx, SLOT_IDS, type ReadingM, type ScansM } from "../read/minxScan";
 
 const PYRA_ASK: Record<string, string> = {
   front: "Hold it with a <b>tip pointing up</b> and show me the side facing you, straight on.",
@@ -37,6 +38,64 @@ export function pyraDef(p: Puzzle, N: number): ScanDef {
       const i = stage ? p.stages.indexOf(stage) : 0;
       const text = N === 3 ? STEP_TEXT[f.stage] ?? "" : `${i ? `${p.stages.slice(0, i).map((x) => x.title).join(", ")} done ✓. ` : ""}Your next step: <b>${(stage?.title ?? f.stage).toLowerCase()}</b>.`;
       return { route: `/${pid}/${f.stage}`, text };
+    },
+  };
+}
+
+// ---------- megaminx family (Round 13) ----------
+
+const MINX_ASK = (noun: string, top = "grey", bottom = "white"): Record<string, string> => ({
+  s0: `Hold it with the <b>${top} side on top</b> (${bottom} at the bottom). Look down on the ${top} side, straight on: the side facing you at the <b>bottom</b> of the picture.`,
+  s1: `Now show me the <b>side facing you</b>, straight on, ${top} at the top.`,
+  s2: `Turn the whole ${noun} <b>a fifth of a turn to the left</b> (${top} still on top). Show me the side facing you.`,
+  s3: "A fifth to the left again. The side facing you.",
+  s4: "A fifth to the left again.",
+  s5: "One more fifth to the left.",
+  s6: `Turn it over: <b>${bottom} on top</b>. Look down on the ${bottom} side, straight on: the side facing you at the <b>bottom</b> of the picture.`,
+  s7: `Now show me the <b>side facing you</b>, ${bottom} at the top.`,
+  s8: `A fifth to the left (${bottom} still on top). The side facing you.`,
+  s9: "A fifth to the left again.",
+  s10: "A fifth to the left again.",
+  s11: "Last one: a fifth to the left.",
+});
+const MEGA_TEXT: Record<string, string> = {
+  star: "Your next step: <b>the white star</b> (the white edges round the white middle).",
+  corners: "The white star is done ✓. Next: <b>the white corners</b>.",
+  edges2: "The white face is done ✓. Next: <b>the edges next to the white face</b>.",
+  corners2: "Next: <b>the corners of the next ring</b>.",
+  edges5: "Next: <b>the edges of the next ring</b>.",
+  corners6: "Next: <b>the corners under the top</b>.",
+  edges7: "Next: <b>the edges under the top</b>.",
+  "star-top": "Everything under the grey face is done ✓. Next: <b>the grey star</b>.",
+  "edges-top": "Grey star done ✓. Next: <b>put the grey edges in place</b>.",
+  "corners-place": "Grey edges done ✓. Next: <b>put the grey corners in place</b>.",
+  "corners-turn": "Grey corners in place ✓. Last step: <b>turn the grey corners</b>.",
+};
+
+export function minxDef(p: Puzzle): ScanDef {
+  const pid = p.id, P = p.twisty, C = cellsPerSide(P), mega = P === "megaminx";
+  // the megaminx is held grey on top; the bigger ones as cubing.js starts them, white on top
+  const [top, bottom] = mega ? ["grey", "white"] : ["white", "grey"], Top = top[0].toUpperCase() + top.slice(1), Bottom = bottom[0].toUpperCase() + bottom.slice(1);
+  const asks = MINX_ASK(p.name.toLowerCase(), top, bottom);
+  const names: Record<string, string> = Object.fromEntries(SLOT_IDS.map((s, n) => [s, n === 0 ? `${Top} side` : n === 6 ? `${Bottom} side` : n < 6 ? `${Top} half, side ${n}` : `${Bottom} half, side ${n - 6}`]));
+  return {
+    pid, noun: p.name.toLowerCase(), slots: SLOT_IDS, slotName: names,
+    layout: (slot) => layoutM(P, slot),
+    index: (slot, k) => SLOT_IDS.indexOf(slot) * C + k,
+    ask: (slot, redo) => (redo ? `Hold it the same way as before for this side. ${asks[slot]}` : asks[slot]),
+    read: (scans, fixed) => readMinx(P, scans as ScansM, fixed),
+    palette: (r) => Object.fromEntries(Object.entries((r as ReadingM).middleRgb ?? {}).map(([k, c]) => [k, `rgb(${c.join(",")})`])),
+    step: (r) => {
+      if (!mega) {
+        const g = findStepMinxN(P, (r as ReadingM).state, p.stages);
+        if (g.kind === "solved") return { route: `/${pid}/found`, text: `Your ${p.name.toLowerCase()} is <b>solved</b> 🎉` };
+        const i = p.stages.findIndex((x) => x.id === g.stage), done = p.stages.slice(0, i).filter((x) => x.id !== "parity").map((x) => x.title);
+        return { route: `/${pid}/${g.stage}`, text: `${done.length ? `${done.join(", ")} done ✓. ` : ""}Your next step: <b>${p.stages[i].title}</b>.` };
+      }
+      const f = findStepMega((r as ReadingM).state);
+      if (f.kind === "solved") return { route: `/${pid}/found`, text: `Your ${p.name.toLowerCase()} is <b>solved</b> 🎉` };
+      if (f.kind === "turn-top") return { route: `/${pid}/found`, text: "Everything is done ✓: just <b>turn the grey top</b> until it lines up." };
+      return { route: `/${pid}/${f.stage}`, text: MEGA_TEXT[f.stage] ?? "" };
     },
   };
 }

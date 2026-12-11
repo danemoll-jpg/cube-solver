@@ -12,7 +12,7 @@ import * as flow from "./ui/scanflow";
 import * as smart from "./ui/smart";
 import * as flow2 from "./ui/scanflow2";
 import * as flowX from "./ui/scanflowX";
-import { pyraDef } from "./ui/scanDefs";
+import { minxDef, pyraDef } from "./ui/scanDefs";
 import { chunkLine, chunksHtml } from "./ui/chunks";
 import { casePic, minx, progressSvgs, solvedPic, sq1, stagePic } from "./pics";
 const foundNote = flow.foundNote;
@@ -20,18 +20,19 @@ const foundNote = flow.foundNote;
 /** The picture list for a puzzle (the 3x3's first screen is "show me your cube"). */
 const listRoute = (p: Puzzle) => `/${p.id}/pick`;
 /** Puzzles with a "Show me your cube" start screen (camera); the rest start at the pictures. */
-const SCANS = new Set(["3x3", "2x2", "4x4", "5x5", "6x6", "7x7", "pyraminx", "pyraminx5"]);
+const SCANS = new Set(["3x3", "2x2", "4x4", "5x5", "6x6", "7x7", "pyraminx", "pyraminx5", "megaminx"]);
 /** Puzzles read side by side in scan order (scanflow2.ts): the 2x2 and the 4x4. */
 const SQUARE = new Set(["2x2", "4x4", "5x5", "6x6", "7x7"]);
 /** Other puzzles with a camera scan (scanflowX.ts, Round 12), by their scan description. */
 const SHAPED: Record<string, () => flowX.ScanDef> = {
   pyraminx: () => pyraDef(findPuzzle("pyraminx")!, 3),
   pyraminx5: () => pyraDef(findPuzzle("pyraminx5")!, 5),
+  megaminx: () => minxDef(findPuzzle("megaminx")!),
 };
 
 registerSW({ immediate: true });
 /** Shown on the home screen; bump it with every build Dan should check. */
-const VERSION = "5.6";
+const VERSION = "5.7";
 
 const app = document.getElementById("app")!;
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
@@ -105,7 +106,7 @@ function home() {
   ).join("");
   const later = LATER.map((l) => `<div class="tile off" aria-disabled="true">${laterIcon(l.icon)}<span>${esc(l.name)}</span><small>later</small></div>`).join("");
   return `${header("Where was I?")}
-    <main><p class="lead">Which kind of puzzle are you solving?</p><div class="tiles">${groups}${later}</div><p class="version">Version ${VERSION} — photo scan for the 6x6 and 7x7</p></main>`;
+    <main><p class="lead">Which kind of puzzle are you solving?</p><div class="tiles">${groups}${later}</div><p class="version">Version ${VERSION} — photo scan for the megaminx</p></main>`;
 }
 
 function groupScreen(id: string) {

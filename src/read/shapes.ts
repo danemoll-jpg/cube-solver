@@ -17,6 +17,8 @@ export interface Layout {
   mids: Pt[];
   /** half-width of the patch read around each middle */
   r: number;
+  /** dark stickers are real colours here (megaminx: dark blue, purple, dark green) */
+  darkOk?: boolean;
 }
 /** Where the side is in the picture: middle, size of one side unit in pixels, tilt. */
 export interface Place { cx: number; cy: number; size: number; rot: number }
@@ -115,7 +117,7 @@ export const GAP_WEIGHT = 1.0;
 export function scorePlace(img: Img, L: Layout, pl: Place, nominal: Place): ShapeRead {
   const raw = L.mids.map((m) => patch(img, pl, m, L.r));
   const max = Math.max(...raw.map((c) => Math.max(...c.rgb)));
-  const cells: ShapeCell[] = raw.map((c) => ({ ...c, kind: kindOf(c.rgb, max) }));
+  const cells: ShapeCell[] = raw.map((c) => { const k = kindOf(c.rgb, max); return { ...c, kind: k === "bad" && L.darkOk && hsv(c.rgb).v > 0.08 * max ? "colour" : k }; });
   const n = cells.length;
   let s = 0;
   for (const c of cells) {

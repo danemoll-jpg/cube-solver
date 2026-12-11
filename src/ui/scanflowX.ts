@@ -37,12 +37,14 @@ export interface ScanDef {
   ask(slot: string, redo: boolean): string;
   read(scans: ScansX, fixed: Record<number, string>): ReadingX;
   /** colour name → CSS colour; the order is the tap-to-change order */
-  palette: Record<string, string>;
+  palette: Record<string, string> | ((r: ReadingX) => Record<string, string>);
   /** the step to go to, and what to say about it */
   step(r: ReadingX, scans: ScansX, fixed: Record<number, string>): { route: string; text: string; extra?: string };
 }
 
 let D: ScanDef;
+/** Colours to draw each colour name in (megaminx: as the camera saw each side's middle). */
+const pal = (r: ReadingX) => (typeof D.palette === "function" ? D.palette(r) : D.palette);
 export function use(def: ScanDef) { D = def; }
 const getRead = () => store.getReadSq(D.pid);
 const setRead = (r: store.SavedRead2 | null) => store.setReadSq(D.pid, r);
@@ -254,7 +256,7 @@ function faceSvg(r: ReadingX, slot: string, px = 120): string {
   const parts = L.cells.map((poly, k) => {
     const i = D.index(slot, k), rg = ring.has(i);
     const pts = shrink(poly, 0.88).map((p) => p.map((v) => v.toFixed(3)).join(",")).join(" ");
-    return `<polygon data-stickerx="${i}" class="tap" points="${pts}" fill="${D.palette[fixed[i] ?? r.shown[i]] ?? "#888"}" stroke="${rg ? "#e11d48" : "#1f2328"}" stroke-width="${rg ? 0.022 : 0.006}" stroke-linejoin="round"/>`;
+    return `<polygon data-stickerx="${i}" class="tap" points="${pts}" fill="${pal(r)[fixed[i] ?? r.shown[i]] ?? "#888"}" stroke="${rg ? "#e11d48" : "#1f2328"}" stroke-width="${rg ? 0.022 : 0.006}" stroke-linejoin="round"/>`;
   });
   const ol = L.outline.map((p) => p.map((v) => v.toFixed(3)).join(",")).join(" ");
   return `<svg viewBox="${x0.toFixed(3)} ${y0.toFixed(3)} ${w.toFixed(3)} ${h.toFixed(3)}" width="${px}" height="${Math.round((px * h) / w)}" role="img" aria-label="The side as the app read it"><polygon points="${ol}" fill="#1f2328" stroke="#1f2328" stroke-width="0.04" stroke-linejoin="round"/>${parts.join("")}</svg>`;
@@ -293,7 +295,7 @@ export function onStickerX(i: number) {
   const saved = getRead();
   const r = currentReading();
   if (!saved || !r) return;
-  const cyc = Object.keys(D.palette);
+  const cyc = Object.keys(pal(r));
   const now = saved.fixed[i] ?? r.shown[i];
   saved.fixed[i] = cyc[(cyc.indexOf(now) + 1) % cyc.length];
   setRead(saved);

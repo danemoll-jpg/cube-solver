@@ -7,6 +7,8 @@ import { join } from "node:path";
 import { applyAlgP, solvedP, type Side } from "../src/cube/pyra";
 import { faceletsP, findStepP3, findStepPN, layoutP, SLOTSP, truthP } from "../src/read/pyraScan";
 import { pyraminx5 } from "../src/data/pyraN";
+import { applyAlgM, caseStateM } from "../src/cube/minx";
+import { cellsPerSide, findStepMega, layoutM, SLOT_IDS, truthM } from "../src/read/minxScan";
 import { renderShape } from "../src/read/synthshape";
 import { renderEmpty, rng, type Scene } from "../src/read/synthface";
 import type { Img, RGB } from "../src/read/colour";
@@ -18,11 +20,21 @@ const pid = args[2] ?? "pyraminx";
 mkdirSync(dir, { recursive: true });
 const R = rng(2027);
 const PLASTIC: Record<Side, RGB> = { F: [40, 170, 70], L: [222, 40, 40], R: [30, 90, 200], D: [240, 210, 20] };
-const N = pid === "pyraminx5" ? 5 : 3;
-const s = applyAlgP(solvedP(N), N === 3 ? "R U R' U' L' U' L" : "3U 3L 3R' 3L 3R 3L' 3U' 3L'", N), truth = truthP(s, N);
-const f = N === 3 ? findStepP3(s) : findStepPN(s, N, pyraminx5.stages);
-const expected = f.kind === "solved" ? `/${pid}/found` : `/${pid}/${f.stage}`;
-const sides: Img[] = SLOTSP.map((slot) => renderShape(layoutP(slot, N), faceletsP(N).filter((x) => x.slot === slot).map((x) => PLASTIC[truth[x.i]]), R, { scene }));
+let expected: string, sides: Img[];
+if (pid === "megaminx") {
+  // the 2nd-layer edges step, turned over with the third lower side in front
+  const m = applyAlgM(caseStateM("FR' DR' R' DR FR", "megaminx"), "U", "megaminx"), t = truthM("megaminx", m, 2), C = cellsPerSide("megaminx");
+  const f = findStepMega(m);
+  expected = f.kind === "stage" ? `/${pid}/${f.stage}` : `/${pid}/found`;
+  const hex = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)) as RGB;
+  sides = SLOT_IDS.map((id, n) => renderShape(layoutM("megaminx", id), t.fills.slice(n * C, n * C + C).map(hex), R, { scene }));
+} else {
+  const N = pid === "pyraminx5" ? 5 : 3;
+  const s = applyAlgP(solvedP(N), N === 3 ? "R U R' U' L' U' L" : "3U 3L 3R' 3L 3R 3L' 3U' 3L'", N), truth = truthP(s, N);
+  const f = N === 3 ? findStepP3(s) : findStepPN(s, N, pyraminx5.stages);
+  expected = f.kind === "solved" ? `/${pid}/found` : `/${pid}/${f.stage}`;
+  sides = SLOTSP.map((slot) => renderShape(layoutP(slot, N), faceletsP(N).filter((x) => x.slot === slot).map((x) => PLASTIC[truth[x.i]]), R, { scene }));
+}
 
 const FPS = 10, UP = 2;
 const frames: Img[] = [];
