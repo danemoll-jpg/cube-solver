@@ -4,16 +4,17 @@ import { cube2 } from "./cube2";
 import { cube4, cube5, cube6, cube7 } from "./big";
 import { pyraminx } from "./pyraminx";
 import { megaminx } from "./megaminx";
+import { gigaminx } from "./minxN";
 import { pyraminx4, pyraminx5, pyraminx6, pyraminx7 } from "./pyraN";
 
-export const PUZZLES: Puzzle[] = [cube3, cube2, cube4, cube5, cube6, cube7, pyraminx, pyraminx5, megaminx];
+export const PUZZLES: Puzzle[] = [cube3, cube2, cube4, cube5, cube6, cube7, pyraminx, pyraminx5, megaminx, gigaminx];
 
 /** Built and tested but not on the home screen: Dan doesn't own these (2026-12-11). Their links still open. */
 export const HIDDEN: Puzzle[] = [pyraminx4, pyraminx6, pyraminx7];
 
 /** Puzzles Dan owns that have no data yet (shown greyed out on the home screen). */
 export const LATER: { name: string; icon: string }[] = [
-  { name: "Kilominx, Gigaminx, Teraminx", icon: "minx" },
+  { name: "Master / Elite Kilominx, Teraminx", icon: "minx" },
   { name: "Square-1", icon: "sq1" },
 ];
 

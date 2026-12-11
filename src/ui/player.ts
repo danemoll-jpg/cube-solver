@@ -9,14 +9,15 @@ const load = () => (twisty ??= import("cubing/twisty"));
 
 export interface PlayerHandle { setAlg(alg: string): void }
 
-export async function mountPlayer(host: HTMLElement, puzzle: "3x3x3" | "2x2x2" | "4x4x4" | "5x5x5" | "6x6x6" | "7x7x7" | "pyraminx" | "megaminx", alg: string, layers = 3): Promise<PlayerHandle> {
+export async function mountPlayer(host: HTMLElement, puzzle: "3x3x3" | "2x2x2" | "4x4x4" | "5x5x5" | "6x6x6" | "7x7x7" | "pyraminx" | "megaminx" | "gigaminx" | "teraminx", alg: string, layers = 3): Promise<PlayerHandle> {
   const { TwistyPlayer, TwistyAlgViewer } = await load();
   // bigger pyraminxes: cubing.js's puzzle-geometry, cut into `layers` equal layers
   // (its moves "2U", "1-2U" mean the same as ours; checked against our simulator)
   const big = puzzle === "pyraminx" && layers > 3;
+  const tera = puzzle === "teraminx"; // not a named cubing.js puzzle: its puzzle-geometry description (as our data)
   const desc = "t " + Array.from({ length: layers - 1 }, (_, k) => `v ${(-1 + (4 * (k + 1)) / layers).toFixed(6)}`).join(" ");
   const player = new TwistyPlayer({
-    ...(big ? { experimentalPuzzleDescription: desc } : { puzzle }),
+    ...(big ? { experimentalPuzzleDescription: desc } : tera ? { experimentalPuzzleDescription: "d f 0.64 f 0.76 f 0.88" } : { puzzle }),
     alg,
     experimentalSetupAlg: puzzle === "pyraminx" ? "" : puzzle === "megaminx" ? "x2" : "z2", // pyraminx: green front, yellow bottom already; megaminx: grey on top
     experimentalSetupAnchor: "end",

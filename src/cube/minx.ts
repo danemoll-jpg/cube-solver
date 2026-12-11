@@ -4,6 +4,8 @@
 // (looking at it) by one fifth; "R2" = two fifths, "R'" / "R2'" the other way.
 // Hold: grey on top, white on the bottom ("x2" from cubing.js's white-top start).
 import mega from "./minx/megaminx.json";
+import giga from "./minx/gigaminx.json";
+import tera from "./minx/teraminx.json";
 
 type Orbit = { name: string; n: number; ori: number };
 type Geo = {
@@ -14,7 +16,7 @@ type Geo = {
 };
 export type MState = Record<string, { p: number[]; o: number[] }>;
 
-const GEOS: Record<string, Geo> = { megaminx: mega as unknown as Geo };
+const GEOS: Record<string, Geo> = { megaminx: mega as unknown as Geo, gigaminx: giga as unknown as Geo, teraminx: tera as unknown as Geo };
 export const geoOf = (puzzle: string): Geo => GEOS[puzzle];
 
 function compose(g: Geo, s: MState, t: Record<string, [number[], number[]]>): MState {
@@ -30,7 +32,7 @@ export function solvedM(puzzle = "megaminx"): MState {
   const g = geoOf(puzzle);
   const s: MState = {};
   for (const o of g.orbits) s[o.name] = { p: [...g.solved[o.name][0]], o: [...g.solved[o.name][1]] };
-  return compose(g, s, g.moves.x2); // grey on top
+  return puzzle === "megaminx" ? compose(g, s, g.moves.x2) : s; // megaminx: grey on top; bigger ones as cubing.js starts them (white on top)
 }
 
 /** Moves of one alg as [name, quarter-fifths 1..4]. */
@@ -64,7 +66,7 @@ export const caseStateM = (alg: string, puzzle = "megaminx") => applyAlgM(solved
 export function changedM(s: MState, puzzle = "megaminx"): string[] {
   const ref = solvedM(puzzle), out: string[] = [];
   for (const o of geoOf(puzzle).orbits) {
-    if (o.name === "CENTERS") continue; // centres can't move; their turn doesn't show
+    if (o.name.startsWith("CENTERS") && o.n === 12) continue; // the middle of each side can't move; its turn doesn't show
     s[o.name].p.forEach((x, i) => { if (x !== ref[o.name].p[i] || s[o.name].o[i] !== ref[o.name].o[i]) out.push(`${o.name}:${i}`); });
   }
   return out;

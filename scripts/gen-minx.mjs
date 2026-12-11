@@ -4,14 +4,18 @@
 // Generated from cubing.js 0.66.1 (MPL-2.0); run: node scripts/gen-minx.mjs
 import { writeFileSync } from "node:fs";
 import { puzzles } from "cubing/puzzles";
+import { KPuzzle } from "cubing/kpuzzle";
+import { getPuzzleGeometryByDesc } from "cubing/puzzle-geometry";
 
-async function gen(id, extraMoves) {
-  const p = puzzles[id];
-  const kp = await p.kpuzzle();
+async function gen(id, extraMoves, desc) {
+  // named cubing.js puzzles, or a puzzle-geometry description (what the animation is given)
+  const pg = desc && getPuzzleGeometryByDesc(desc, { allMoves: true });
+  const p = desc ? { svg: async () => pg.generatesvg(800, 500, 10, false) } : puzzles[id];
+  const kp = desc ? new KPuzzle(pg.getKPuzzleDefinition(true)) : await p.kpuzzle();
   const def = kp.definition;
   const orbits = def.orbits.map((o) => ({ name: o.orbitName, n: o.numPieces, ori: o.numOrientations }));
   const moves = {};
-  const names = [...Object.keys(def.moves), ...extraMoves];
+  const names = [...Object.keys(def.moves).filter((m) => !m.includes("_")), ...extraMoves];
   for (const m of names) {
     const t = kp.algToTransformation(m).transformationData;
     moves[m] = Object.fromEntries(orbits.map((o) => [o.name, [t[o.name].permutation, t[o.name].orientationDelta]]));
@@ -28,7 +32,9 @@ async function gen(id, extraMoves) {
     }
     faces.push(face);
   }
-  writeFileSync(`src/cube/minx/${id}.json`, JSON.stringify({ id, orbits, solved, moves, viewBox, faces, polys }));
+  writeFileSync(`src/cube/minx/${id}.json`, JSON.stringify({ id, desc: desc ?? null, orbits, solved, moves, viewBox, faces, polys }));
   console.log(id, orbits, Object.keys(moves).length, "moves", polys.length, "stickers");
 }
-await gen("megaminx", ["x2"]);
+const only = process.argv[2];
+const ALL = [["megaminx", ["x2"]], ["masterkilominx", [], "d f 0 f 0.8"], ["gigaminx", []], ["elitekilominx", [], "d f 0 f 0.72 f 0.86"], ["teraminx", [], "d f 0.64 f 0.76 f 0.88"]];
+for (const [id, extra, desc] of ALL) if (!only || only === id) await gen(id, extra, desc);
