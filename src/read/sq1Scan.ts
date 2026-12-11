@@ -27,6 +27,7 @@ const rad = (d: number) => (d * Math.PI) / 180;
 const norm = (d: number) => ((d % 360) + 360) % 360;
 const hit = (deg: number, r: number): Pt => { const c = Math.cos(rad(deg)), s = Math.sin(rad(deg)), t = r / Math.max(Math.abs(c), Math.abs(s)); return [c * t, s * t]; };
 function wedgePoly(a: number, b: number): Pt[] {
+  while (a < 0) { a += 360; b += 360; } // the square's corners are looked for from 45° up
   const pts: Pt[] = [[0, 0], hit(a, 1)];
   for (let c = 45; c < 45 + 720; c += 90) if (c > a + 1e-6 && c < b - 1e-6) pts.push(hit(c, 1));
   pts.push(hit(b, 1));

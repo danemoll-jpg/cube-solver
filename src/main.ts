@@ -12,7 +12,7 @@ import * as flow from "./ui/scanflow";
 import * as smart from "./ui/smart";
 import * as flow2 from "./ui/scanflow2";
 import * as flowX from "./ui/scanflowX";
-import { minxDef, pyraDef } from "./ui/scanDefs";
+import { minxDef, pyraDef, sq1Def } from "./ui/scanDefs";
 import { chunkLine, chunksHtml } from "./ui/chunks";
 import { casePic, minx, progressSvgs, solvedPic, sq1, stagePic } from "./pics";
 const foundNote = flow.foundNote;
@@ -20,7 +20,7 @@ const foundNote = flow.foundNote;
 /** The picture list for a puzzle (the 3x3's first screen is "show me your cube"). */
 const listRoute = (p: Puzzle) => `/${p.id}/pick`;
 /** Puzzles with a "Show me your cube" start screen (camera); the rest start at the pictures. */
-const SCANS = new Set(["3x3", "2x2", "4x4", "5x5", "6x6", "7x7", "pyraminx", "pyraminx5", "megaminx", "gigaminx", "teraminx", "masterkilominx", "elitekilominx"]);
+const SCANS = new Set(["3x3", "2x2", "4x4", "5x5", "6x6", "7x7", "pyraminx", "pyraminx5", "megaminx", "gigaminx", "teraminx", "masterkilominx", "elitekilominx", "square1"]);
 /** Puzzles read side by side in scan order (scanflow2.ts): the 2x2 and the 4x4. */
 const SQUARE = new Set(["2x2", "4x4", "5x5", "6x6", "7x7"]);
 /** Other puzzles with a camera scan (scanflowX.ts, Round 12), by their scan description. */
@@ -32,11 +32,12 @@ const SHAPED: Record<string, () => flowX.ScanDef> = {
   teraminx: () => minxDef(findPuzzle("teraminx")!),
   masterkilominx: () => minxDef(findPuzzle("masterkilominx")!),
   elitekilominx: () => minxDef(findPuzzle("elitekilominx")!),
+  square1: () => sq1Def(findPuzzle("square1")!),
 };
 
 registerSW({ immediate: true });
 /** Shown on the home screen; bump it with every build Dan should check. */
-const VERSION = "5.8";
+const VERSION = "5.9";
 
 const app = document.getElementById("app")!;
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
@@ -110,7 +111,7 @@ function home() {
   ).join("");
   const later = LATER.map((l) => `<div class="tile off" aria-disabled="true">${laterIcon(l.icon)}<span>${esc(l.name)}</span><small>later</small></div>`).join("");
   return `${header("Where was I?")}
-    <main><p class="lead">Which kind of puzzle are you solving?</p><div class="tiles">${groups}${later}</div><p class="version">Version ${VERSION} — photo scan for the bigger megaminxes</p></main>`;
+    <main><p class="lead">Which kind of puzzle are you solving?</p><div class="tiles">${groups}${later}</div><p class="version">Version ${VERSION} — photo scan for the Square-1</p></main>`;
 }
 
 function groupScreen(id: string) {

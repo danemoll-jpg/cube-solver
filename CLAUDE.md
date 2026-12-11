@@ -93,6 +93,8 @@
   Gigaminx/Teraminx/Master+Elite Kilominx (v5.8): same reader, white on top, step by
   `findStepMinxN`; `src/read/scanMN.test.ts`; each photo's exposure fitted (white vs grey);
   Layout.px = bigger picture for many stickers; `CHECK_SECS=150 npm run scan:check …` (slow lock-on).
+  Square-1 (v5.9, `src/read/sq1Scan.ts`): cube shape only, 6 photos (top, 4 sides, bottom), hold
+  fitted (4 ways) by the middle layer's fixed left half; `src/read/scanSq.test.ts`. Square-2 deferred.
 - Smart cube (3x3, `src/smart/`, `src/ui/smart.ts`, Round 3): the cube's
   54-letter string is white-top/red-right; `facelets.ts` turns it into the
   app's cube (z2: white↔yellow, red↔orange). Moves are followed and the step

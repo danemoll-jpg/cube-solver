@@ -10,6 +10,8 @@ import { pyraminx5 } from "../src/data/pyraN";
 import { applyAlgM, caseStateM } from "../src/cube/minx";
 import { cellsPerSide, findStepMega, findStepMinxN, layoutM, SLOT_IDS, truthM } from "../src/read/minxScan";
 import { findPuzzle } from "../src/data";
+import { caseStateSq1 } from "../src/cube/sq1";
+import { cellCountSq, findStepSq1, firstIndexSq, layoutSq, SLOTS_SQ, truthSq } from "../src/read/sq1Scan";
 import { renderShape } from "../src/read/synthshape";
 import { renderEmpty, rng, type Scene } from "../src/read/synthface";
 import type { Img, RGB } from "../src/read/colour";
@@ -29,6 +31,12 @@ if (pid === "megaminx") {
   expected = f.kind === "stage" ? `/${pid}/${f.stage}` : `/${pid}/found`;
   const hex = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)) as RGB;
   sides = SLOT_IDS.map((id, n) => renderShape(layoutM("megaminx", id), t.fills.slice(n * C, n * C + C).map(hex), R, { scene }));
+} else if (pid === "square1") {
+  // corners into place (adj/diag), held turned half round
+  const q = caseStateSq1("/ (3,0) / (-3,0) / (3,0) / (-3,0) /"), t = truthSq(q, 1), f = findStepSq1(q);
+  expected = f.kind === "stage" ? `/${pid}/${f.stage}` : `/${pid}/found`;
+  const P: Record<string, RGB> = { Y: [238, 205, 12], W: [238, 238, 232], G: [55, 165, 60], B: [35, 95, 150], O: [255, 112, 25], R: [228, 52, 38] };
+  sides = SLOTS_SQ.map((sl) => renderShape(layoutSq(sl), t.slice(firstIndexSq(sl), firstIndexSq(sl) + cellCountSq(sl)).map((c) => P[c]), R, { scene }));
 } else if (/minx$/.test(pid) && !pid.startsWith("pyra")) {
   // the bigger ones: the first case of the second step, turned over with the second lower side in front
   const pz = findPuzzle(pid)!, m = caseStateM(pz.stages[1].cases![0].algs[0], pz.twisty), t = truthM(pz.twisty, m, 1), C = cellsPerSide(pz.twisty);
