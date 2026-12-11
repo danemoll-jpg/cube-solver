@@ -75,6 +75,12 @@ export interface PMove { corner: Corner; from: number; to: number; turns: 1 | 2 
 
 export function parseAlgP(alg: string, N: number): PMove[] {
   return alg.replace(/[()[\]]/g, " ").trim().split(/\s+/).filter(Boolean).map((tok) => {
+    const range = tok.match(/^(\d+)-(\d+)([ULRB])('|2'?|)$/); // "1-2U": layers 1 to 2 (cubing.js writes it the same)
+    if (range) {
+      const [, a, b, letter, suf] = range;
+      if (+a < 1 || +b > N - 1 || +a > +b) throw new Error(`"${tok}" doesn't fit a ${N}-layer pyraminx`);
+      return { corner: letter as Corner, from: +a, to: +b, turns: suf === "" ? 1 : 2 };
+    }
     const m = tok.match(/^(\d*)([ULRBulrb])(w?)('|2'?|)$/);
     if (!m) throw new Error(`Can't read move "${tok}" in "${alg}"`);
     const [, num, letter, w, suf] = m;
@@ -126,10 +132,15 @@ export const changedP = (s: PState) => s.filter((k) => k.home !== k.side);
 export function pieceOfP(pos: V3, N: number): string {
   return (Object.keys(CORNER) as Corner[]).map((c) => layerOf(pos, c, N)).join("");
 }
-/** 3-layer pyraminx: tip, middle (the 3-colour piece under a tip) or edge. */
-export function kindP(pos: V3, N: number): "tip" | "middle" | "edge" | "other" {
+/**
+ * Kind of piece: tip (layer 1 of a corner), middle (the 3-colour piece just
+ * under a tip), edge (on an edge of the pyramid: two stickers) or centre
+ * (inside a side: one sticker). Works for any number of layers.
+ */
+export function kindP(pos: V3, N: number): "tip" | "middle" | "edge" | "centre" {
   const ls = pieceOfP(pos, N).split("").map(Number);
   if (ls.includes(1)) return "tip";
-  if (N !== 3) return "other";
-  return ls.filter((l) => l === 2).length === 1 ? "middle" : "edge";
+  const far = ls.filter((l) => l === N).length;
+  if (far === 3) return "middle";
+  return far === 2 ? "edge" : "centre";
 }

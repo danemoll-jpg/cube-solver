@@ -7,6 +7,13 @@ step and its algorithm(s)** for *his* method. Not a full solver.
 
 
 
+## Round 8 — bigger pyraminxes, one at a time (4 → 5 → 6 → 7 layers; versions 3.6 →)
+Each one its own version, pushed to main. Method: our own, made only of moves that touch just one step's pieces ("commutators", found with `scripts/pyra-search.ts`, all checked in `src/data/pyraN.test.ts`); order after Dan's 5-layer videos where possible.
+1. [x] 4 layers (v3.6, `src/data/pyraN.ts`): tips (1U), middles (1-2U), centres (3U / 3U', two pairs 3U 3L'), inner edges (two 3-cycles + a 2-flip, 15 moves), outer edges (4-move 3-cycles, e.g. 2U 3L 2U' 3L'). Animation: cubing.js puzzle-geometry with our layer cuts; its move names (1U, 2U, 1-2U) are the same as ours and were checked against our simulator. Every case is reachable (checked: the inner-edge moves reach all 11 520 inner-edge states).
+2. [ ] 5 layers (v3.7), in the order of Dan's videos.
+3. [ ] 6 layers (v3.8).
+4. [ ] 7 layers (v3.9).
+
 ## Round 7 — Pyraminx (version 3.5, 2026-12-11)
 Dan has pyraminxes with 3, 4, 5 and 7 layers per edge ("i have 3,4,5, and 7 edges/layers"). He learned from Brent Richter's series "Yuxin 5x5 Pyraminx Tips Tutorial" (part 1: https://www.youtube.com/watch?v=-NWxjFEHvQk). The titles (read from YouTube; no transcript) give that method's order for the 5-layer (Professor) Pyraminx: 1 inner edges, 2 outer edges, 3 second-layer inner edges, 4 orienting the edge corners, 5 other cases, 6 rotating the top corners, 7–12 and 14 the centres (lining up, swapping the last one, a centre-edge parity case), 13 another case.
 1. [x] Our own pyraminx sticker simulator, any number of layers (`src/cube/pyra.ts`, pictures `drawP.ts`). Its turns were checked against the cubing.js animation (U, U', R, L, B pictures); tests in `src/data/pyraminx.test.ts`.

@@ -9,10 +9,14 @@ const load = () => (twisty ??= import("cubing/twisty"));
 
 export interface PlayerHandle { setAlg(alg: string): void }
 
-export async function mountPlayer(host: HTMLElement, puzzle: "3x3x3" | "2x2x2" | "4x4x4" | "5x5x5" | "6x6x6" | "7x7x7" | "pyraminx", alg: string): Promise<PlayerHandle> {
+export async function mountPlayer(host: HTMLElement, puzzle: "3x3x3" | "2x2x2" | "4x4x4" | "5x5x5" | "6x6x6" | "7x7x7" | "pyraminx", alg: string, layers = 3): Promise<PlayerHandle> {
   const { TwistyPlayer, TwistyAlgViewer } = await load();
+  // bigger pyraminxes: cubing.js's puzzle-geometry, cut into `layers` equal layers
+  // (its moves "2U", "1-2U" mean the same as ours; checked against our simulator)
+  const big = puzzle === "pyraminx" && layers > 3;
+  const desc = "t " + Array.from({ length: layers - 1 }, (_, k) => `v ${(-1 + (4 * (k + 1)) / layers).toFixed(6)}`).join(" ");
   const player = new TwistyPlayer({
-    puzzle,
+    ...(big ? { experimentalPuzzleDescription: desc } : { puzzle }),
     alg,
     experimentalSetupAlg: puzzle === "pyraminx" ? "" : "z2", // the pyraminx is already green in front, yellow at the bottom
     experimentalSetupAnchor: "end",

@@ -27,7 +27,7 @@ const SQUARE = new Set(["2x2", "4x4"]);
 
 registerSW({ immediate: true });
 /** Shown on the home screen; bump it with every build Dan should check. */
-const VERSION = "3.5";
+const VERSION = "3.6";
 
 const app = document.getElementById("app")!;
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
@@ -124,7 +124,7 @@ function home() {
   ).join("");
   const later = LATER.map((l) => `<div class="tile off" aria-disabled="true">${laterIcon(l.icon)}<span>${esc(l.name)}</span><small>later</small></div>`).join("");
   return `${header("Where was I?")}
-    <main><p class="lead">Which puzzle are you solving?</p><div class="tiles">${puzzles}${later}</div><p class="version">Version ${VERSION} — Pyraminx</p></main>`;
+    <main><p class="lead">Which puzzle are you solving?</p><div class="tiles">${puzzles}${later}</div><p class="version">Version ${VERSION} — Pyraminx 4 layers</p></main>`;
 }
 
 function laterIcon(kind: string) {
@@ -252,7 +252,7 @@ function render() {
   if (!scan) flow.stopLoop();
   if (!scan2) flow2.stopLoop2();
   if (!scan && !scan2) stopCamera();
-  if (p && p.size > 3) store.setBigFrom(p.id);
+  if (p && p.size > 3 && p.shape !== "pyraminx") store.setBigFrom(p.id);
   else if (!p || p.id === "2x2") store.setBigFrom(null);
   let html: string;
   if (!p) html = home();
@@ -290,7 +290,7 @@ function render() {
   if (scan2) void flow2.startScanScreen2();
   const holder = document.getElementById("player");
   if (holder && p) {
-    mountPlayer(holder, p.twisty, holder.dataset.alg!).then((h) => (playerHandle = h)).catch((e) => {
+    mountPlayer(holder, p.twisty, holder.dataset.alg!, p.size).then((h) => (playerHandle = h)).catch((e) => {
       holder.innerHTML = `<p class="loading">Animation couldn't load (${esc(String(e))}).</p>`;
     });
   }

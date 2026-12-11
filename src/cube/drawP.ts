@@ -6,8 +6,8 @@ import { kindP, pieceOfP, sideTriangles, SIDE_CORNERS, type Corner, type PState,
 
 export const PCOLOURS: Record<Side, string> = { F: "#16a34a", L: "#dc2626", R: "#2563eb", D: "#facc15" };
 const GREY = "#9aa0a6";
-/** Which stickers are coloured: all, only the tips, tips + middles, or those plus the bottom layer. */
-export type MaskP = "full" | "tips" | "middles" | "bottom";
+/** Which stickers are coloured: all, only the tips, tips + middles, those + centres, or tips + middles + the bottom layer. */
+export type MaskP = "full" | "tips" | "middles" | "centres" | "bottom";
 
 const H = Math.sqrt(3);
 // where each corner lands in the flat picture, per side (in units of one side's width = 2)
@@ -23,7 +23,7 @@ function shown(s: PState, N: number, mask: MaskP): (pos: string, side: Side) => 
   return (pos, side) => {
     const p = pos.split(",").map(Number) as [number, number, number];
     const kind = kindP(p, N);
-    const keep = mask === "full" || kind === "tip" || (mask !== "tips" && kind === "middle") || (mask === "bottom" && pieceOfP(p, N)[0] === String(N));
+    const keep = mask === "full" || kind === "tip" || (mask !== "tips" && kind === "middle") || (mask === "centres" && kind === "centre") || (mask === "bottom" && pieceOfP(p, N)[0] === String(N));
     return keep ? PCOLOURS[col.get(`${pos}|${side}`)!] : GREY;
   };
 }
