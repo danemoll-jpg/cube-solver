@@ -12,7 +12,9 @@ import { cellsPerSide, findStepMega, findStepMinxN, layoutM, SLOT_IDS, truthM } 
 import { findPuzzle } from "../src/data";
 import { caseStateSq1 } from "../src/cube/sq1";
 import { cellCountSq, findStepSq1, firstIndexSq, layoutSq, SLOTS_SQ, truthSq } from "../src/read/sq1Scan";
-import { renderShape } from "../src/read/synthshape";
+import { renderShape as tidy } from "../src/read/synthshape";
+import { handHeld, roomOnly } from "../src/read/synthreal";
+import type { Layout } from "../src/read/shapes";
 import { renderEmpty, rng, type Scene } from "../src/read/synthface";
 import type { Img, RGB } from "../src/read/colour";
 
@@ -22,6 +24,14 @@ const scene = (args[1] ?? "normal") as Scene;
 const pid = args[2] ?? "pyraminx";
 mkdirSync(dir, { recursive: true });
 const R = rng(2027);
+// scene "hand" (v6.2): held in a shaky hand in front of a messy room, every frame different
+const inHand = args[1] === "hand", cams: (() => Img)[] = [];
+const renderShape = (L: Layout, cols: RGB[], r: () => number, o: { scene: Scene }): Img => {
+  if (!inHand) return tidy(L, cols, r, o);
+  const cam = handHeld(L, cols, r, { body: pid.includes("minx") && !pid.startsWith("pyra") ? "stickerless" : "black", slope: pid.startsWith("pyra") ? 19.5 : pid.includes("minx") ? 26.5 : 0, rough: cams.length % 2 === 1 });
+  cams.push(cam);
+  return cam();
+};
 const PLASTIC: Record<Side, RGB> = { F: [40, 170, 70], L: [222, 40, 40], R: [30, 90, 200], D: [240, 210, 20] };
 let expected: string, sides: Img[];
 if (pid === "megaminx") {
@@ -55,9 +65,10 @@ if (pid === "megaminx") {
 const FPS = 10, UP = 2;
 const frames: Img[] = [];
 const hold = (img: Img, secs: number) => { for (let i = 0; i < secs * FPS; i++) frames.push(img); };
-hold(renderEmpty(R), 1.5);
+if (inHand) { const room = roomOnly(R); for (let i = 0; i < 2 * FPS; i++) frames.push(room()); } else hold(renderEmpty(R), 1.5);
 // a bigger megaminx takes longer to lock on (about a second the first time)
-for (const img of sides) { hold(img, img.width > 200 ? 5 : 2.5); hold(renderEmpty(R), 0.8); }
+if (inHand) for (const cam of cams) { for (let i = 0; i < 4.5 * FPS; i++) frames.push(cam()); const room = roomOnly(R); for (let i = 0; i < FPS; i++) frames.push(room()); }
+else for (const img of sides) { hold(img, img.width > 200 ? 5 : 2.5); hold(renderEmpty(R), 0.8); }
 const W = Math.max(...sides.map((s) => s.width)) > 200 ? Math.max(...sides.map((s) => s.width)) : 200 * UP; // many small stickers: same size as the app reads, no blur from resizing
 const parts: Buffer[] = [Buffer.from(`YUV4MPEG2 W${W} H${W} F${FPS}:1 Ip A1:1 C420jpeg\n`)];
 for (const img of frames) {

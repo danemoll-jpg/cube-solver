@@ -3,6 +3,7 @@
 // with short gaps while the cube is turned. Edge plays it as the camera with
 // --use-file-for-fake-video-capture. Writes <dir>/<scene>.y4m + expected.txt.
 // Run: npm run scan:video -- [dir] [scene] [2x2|4x4]
+// Scene "hand" (v6.2): held in a shaky hand in front of a messy room, every frame different.
 // With "4x4": a 4x4 with OLL parity (top turned once), same order as the 2x2.
 // With "2x2": a 2x2 (Anti-Sune case, held turned) shown top, front, right, back, left.
 import { mkdirSync, writeFileSync } from "node:fs";
@@ -12,7 +13,8 @@ import { cube3 } from "../src/data/cube3";
 import { CELL } from "../src/read/faces";
 import { probsFromState } from "../src/read/fit";
 import { findStep, routeFor } from "../src/read/stage";
-import { renderEmpty, renderFace, rng, type Scene } from "../src/read/synthface";
+import { PLASTIC, renderEmpty, renderFace, rng, type Scene } from "../src/read/synthface";
+import { handHeld, roomOnly, squareLayout } from "../src/read/synthreal";
 import type { Img } from "../src/read/colour";
 import { cube2 } from "../src/data/cube2";
 import { FACELETS2, SLOTS2, truth2 } from "../src/read/faces2";
@@ -41,17 +43,23 @@ const FPS = 10, UP = 2; // 200 px pictures shown at 400 px
 const R = rng(2026);
 const frames: Img[] = [];
 const hold = (img: Img, secs: number) => { for (let i = 0; i < secs * FPS; i++) frames.push(img); };
-hold(renderEmpty(R), 1.5);
+const inHand = process.argv[3] === "hand";
+const moving = (cam: () => Img, secs: number) => { for (let i = 0; i < secs * FPS; i++) frames.push(cam()); };
+let nth = 0;
+/** One side, then the gap while it's turned. */
+const show = (cols: Face[]) => {
+  if (inHand) { const L = squareLayout(Math.round(Math.sqrt(cols.length))); moving(handHeld(L, cols.map((c) => PLASTIC[c]), R, { body: big ? "black" : "stickerless", slope: 0, rough: nth++ % 2 === 1 }), 4); moving(roomOnly(R), 1); }
+  else { hold(renderFace(cols, R, { scene }), 2.5); hold(renderEmpty(R), 0.8); }
+};
+if (inHand) moving(roomOnly(R), 2); else hold(renderEmpty(R), 1.5);
 // red before orange, to check sides are known by their middle, not by order
 if (two)
   for (const slot of SLOTS2) {
-    hold(renderFace(FL.filter((f) => f.slot === slot).map((f) => truth2s[f.i]), R, { scene }), 2.5);
-    hold(renderEmpty(R), 0.8);
+    show(FL.filter((f) => f.slot === slot).map((f) => truth2s[f.i]));
   }
 else
   for (const side of ["U", "F", "L", "B", "R"] as const) {
-    hold(renderFace(CELL[side].map((i) => truth[i]), R, { scene }), 2.5);
-    hold(renderEmpty(R), 0.8);
+    show(CELL[side].map((i) => truth[i]));
   }
 
 const W = 200 * UP;

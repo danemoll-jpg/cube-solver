@@ -7,10 +7,11 @@
 import { groupRoute } from "../data";
 import { isoSvg, llSvg, COLOURS } from "../cube/draw";
 import { sendReport } from "./send";
+import * as auto from "./autoshot";
 import { applyAlg, type Face, type State } from "../cube/sim";
 import type { RGB } from "../read/colour";
 import { faceletsOfSlot, readFaces, SLOTS, type FaceReading, type Layout, type Scans, type Slot } from "../read/faces";
-import { cellCentres, findGrid, isUneven, nominalGrid, SCAN_SIZE, type Grid, type GridRead } from "../read/grid";
+import { cellCentres, findGrid, isSide, isUneven, nominalGrid, SCAN_SIZE, type GridRead } from "../read/grid";
 import { judge, WORD } from "../read/scan";
 import { findStep, routeFor, type Found } from "../read/stage";
 import * as store from "../store";
@@ -21,8 +22,6 @@ export const COLOUR_WORD: Record<Face, string> = { U: "yellow", D: "white", F: "
 const CYCLE: Face[] = ["U", "D", "F", "B", "R", "L"];
 type Header = (title: string, back?: string, route?: string) => string;
 
-/** How long all nine dots must hold steady before it captures by itself. */
-const STEADY_MS = 500;
 const FRAME_MS = 110;
 
 // ---------- the scan in progress ----------
@@ -99,9 +98,10 @@ export function scanScreen(header: Header, arg?: string): string {
     <div class="viewfinder"><video id="video" autoplay playsinline muted></video>
       <svg class="guide" id="dots" viewBox="0 0 ${SCAN_SIZE} ${SCAN_SIZE}" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
         <rect x="${g.cx - h}" y="${g.cy - h}" width="${g.size}" height="${g.size}" rx="10" fill="none" stroke="#fff" stroke-opacity=".85" stroke-width="1.6" stroke-dasharray="6 4"/>
+        <rect class="fill" pathLength="100" x="${g.cx - h}" y="${g.cy - h}" width="${g.size}" height="${g.size}" rx="10"/>
         <g id="dotg"></g>
       </svg>
-      <div class="flash" id="flash"></div>
+      ${auto.overlay}
     </div>
     <p class="say" id="say">Starting the camera…</p>
     ${redo ? "" : progress()}
@@ -117,7 +117,6 @@ function startRedo(slot: Slot) {
 }
 
 let timer: number | null = null;
-let hist: { t: number; slot: Slot; rgb: RGB[]; grid: Grid }[] = [];
 let last: GridRead | null = null;
 
 /** After the scan screen is on the page: start the live picture and the loop. */
@@ -134,8 +133,9 @@ export async function startScanScreen() {
     shoot.innerHTML = `<label class="btn big">📷 Take a photo of this side<input type="file" accept="image/*" capture="environment" data-scanfile hidden></label>`;
     return;
   }
-  shoot.innerHTML = `<button type="button" class="chip" data-capture>Take it now</button>`;
-  hist = [];
+  shoot.innerHTML = auto.shootHtml("data-capture");
+  last = null;
+  auto.begin("3x3", nextSlot() ?? "");
   timer = window.setInterval(() => tick(video), FRAME_MS);
 }
 
@@ -162,34 +162,28 @@ function drawDots(r: GridRead, ok: boolean) {
 
 function tick(video: HTMLVideoElement) {
   if (!document.body.contains(video)) { stopLoop(); return; }
+  if (auto.paused()) return;
   const img = grab(video, video.videoWidth, video.videoHeight, SCAN_SIZE);
   if (!img) return;
   const r = findGrid(img, last?.grid);
   last = r;
   const j = judge(r, redo ? {} : scans, redo ?? undefined);
-  drawDots(r, !!j.slot);
+  drawDots(r, !!j.found);
   // for headless checks (scripts/check-scan.mjs): what the scan sees right now
   (window as unknown as { __scan: unknown }).__scan = { score: +r.score.toFixed(2), seen: j.seen, centre: r.cells[4].rgb, kinds: r.cells.map((c) => (isUneven(c) ? "uneven" : c.kind)).join(",") };
-  setSay(j.say);
-  const now = performance.now();
-  if (!j.slot) { hist = []; return; }
-  const rgb = r.cells.map((c) => c.rgb);
-  const prev = hist[hist.length - 1];
-  const steady = prev && prev.slot === j.slot && rgb.every((c, k) => near(c, prev.rgb[k], 60)) && Math.hypot(r.grid.cx - prev.grid.cx, r.grid.cy - prev.grid.cy) < SCAN_SIZE * 0.04;
-  if (!steady) hist = [];
-  hist.push({ t: now, slot: j.slot, rgb, grid: r.grid });
-  if (now - hist[0].t >= STEADY_MS) capture(j.slot, r, false);
+  const a = auto.look({ key: j.found ?? "", found: !!j.found, same: false, say: j.say, cells: r.cells, uneven: r.cells.map(isUneven), S: SCAN_SIZE, x: r.grid.cx, y: r.grid.cy, fill: r.grid.size / nominalGrid(SCAN_SIZE).size, score: r.score, edge: r.rim }, video);
+  // it knows which side this is and can't take it yet (wrong side, pale middle): say that, not "fill the square"
+  setSay(!j.found && j.seen && isSide(r) ? j.say : a.say);
+  if (a.take && j.found) capture(j.found, r, a.take.samples, a.take.uneven, false);
 }
-
-const near = (a: RGB, b: RGB, d: number) => Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) + Math.abs(a[2] - b[2]) < d;
 
 /** "Take it now": capture the current frame even if it isn't steady. */
 export function captureNow() {
-  if (!last) return;
+  if (!last || auto.paused()) return;
   const j = judge(last, redo ? {} : scans, redo ?? undefined);
-  const slot = j.slot ?? redo ?? guessSlot(j.seen);
+  const slot = j.found ?? redo ?? guessSlot(j.seen);
   if (!slot) { setSay("Show me a side I still need: " + needWords()); return; }
-  capture(slot, last, true);
+  capture(slot, last, last.cells.map((c) => c.rgb), last.cells.map(isUneven), true);
 }
 
 function guessSlot(seen: ReturnType<typeof judge>["seen"]): Slot | null {
@@ -200,17 +194,12 @@ function guessSlot(seen: ReturnType<typeof judge>["seen"]): Slot | null {
 }
 const needWords = () => SLOTS.filter((s) => !scans[s]).map((s) => (s.startsWith("warm") ? "orange or red" : s === "yellow" ? "yellow" : WORD[s as "green" | "blue"])).filter((w, i, a) => a.indexOf(w) === i).join(", ");
 
-function capture(slot: Slot, r: GridRead, manual: boolean) {
-  // steady frames: the median of each dot over them; else this frame
-  const frames = hist.length >= 2 && !manual ? hist.map((h) => h.rgb) : [r.cells.map((c) => c.rgb)];
-  const samples = r.cells.map((_, k) => med(frames.map((f) => f[k])));
-  scans[slot] = { samples, uneven: r.cells.map(isUneven), jpeg: lastJpeg(), grid: r.grid, manual };
-  hist = [];
-  navigator.vibrate?.(70);
-  const fl = document.getElementById("flash");
-  if (fl) { fl.classList.remove("go"); void fl.offsetWidth; fl.classList.add("go"); }
+function capture(slot: Slot, r: GridRead, samples: RGB[], uneven: boolean[], manual: boolean) {
+  scans[slot] = { samples, uneven, jpeg: lastJpeg(), grid: r.grid, manual };
+  last = null;
   const next = redo ? null : nextSlot();
-  if (!next) return finish();
+  auto.gotIt(redo ? 1 : Object.keys(scans).length, redo ? 1 : 5, next);
+  if (!next) { stopLoop(); return auto.afterTick(document.getElementById("video"), finish); }
   // same camera, next side: just change the words
   const { words, pic } = ask(next);
   const askEl = document.getElementById("ask");
@@ -222,8 +211,6 @@ function capture(slot: Slot, r: GridRead, manual: boolean) {
 }
 
 const htmlEl = (html: string) => { const t = document.createElement("template"); t.innerHTML = html.trim(); return t.content.firstElementChild!; };
-const med = (cs: RGB[]): RGB => { const m = (i: number) => cs.map((c) => c[i]).sort((a, b) => a - b)[cs.length >> 1]; return [m(0), m(1), m(2)]; };
-
 /** No live camera: one photo per side. */
 export async function onScanFile(file: File) {
   const bmp = await fileImage(file);
@@ -399,7 +386,7 @@ export async function shareReading(version: string) {
     photos: slots.map((s) => saved.scans[s].jpeg ?? ""),
     photoNames: slots.map((s) => (s.startsWith("warm") && r ? ((s === "warmA") === r.layout.warmAIsOrange ? "orange" : "red") : s)),
     shown: r?.shown, problem: r?.problem, doubtful: r?.doubtful, conflicts: r?.conflicts,
-    screen: [innerWidth, innerHeight], agent: navigator.userAgent,
+    stuck: auto.stuckFor("3x3"), screen: [innerWidth, innerHeight], agent: navigator.userAgent,
   }, null, 1);
   // When the app comes from Dan's PC (npm run phone), send it straight there.
   const btn = document.querySelector<HTMLElement>("[data-share]");

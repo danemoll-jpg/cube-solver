@@ -13,7 +13,7 @@ export function rng(seed: number) {
 }
 
 /** Plastic colours close to Dan's cube (dan-02, good light). */
-const PLASTIC: Record<Face, RGB> = {
+export const PLASTIC: Record<Face, RGB> = {
   U: [238, 205, 12], D: [238, 238, 232], F: [55, 165, 60], B: [35, 95, 150], R: [255, 112, 25], L: [228, 52, 38],
 };
 const TABLES: RGB[] = [[70, 72, 78], [128, 96, 64], [200, 190, 172], [40, 40, 44], [150, 120, 90]];

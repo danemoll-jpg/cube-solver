@@ -14,6 +14,7 @@ import * as flow2 from "./ui/scanflow2";
 import * as flowX from "./ui/scanflowX";
 import { minxDef, pyraDef, sq1Def } from "./ui/scanDefs";
 import { screenSq1Map } from "./ui/sq1map";
+import { sendStuck } from "./ui/autoshot";
 import { chunkLine, chunksHtml } from "./ui/chunks";
 import { casePic, minx, progressSvgs, solvedPic, sq1, stagePic } from "./pics";
 const foundNote = flow.foundNote;
@@ -38,7 +39,7 @@ const SHAPED: Record<string, () => flowX.ScanDef> = {
 
 registerSW({ immediate: true });
 /** Shown on the home screen; bump it with every build Dan should check. */
-const VERSION = "6.1";
+const VERSION = "6.2";
 
 const app = document.getElementById("app")!;
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
@@ -112,7 +113,7 @@ function home() {
   ).join("");
   const later = LATER.map((l) => `<div class="tile off" aria-disabled="true">${laterIcon(l.icon)}<span>${esc(l.name)}</span><small>later</small></div>`).join("");
   return `${header("Where was I?")}
-    <main><p class="lead">Which kind of puzzle are you solving?</p><div class="tiles">${groups}${later}</div><p class="version">Version ${VERSION} — Square-1 shape map, clearer</p></main>`;
+    <main><p class="lead">Which kind of puzzle are you solving?</p><div class="tiles">${groups}${later}</div><p class="version">Version ${VERSION} — photos take themselves</p></main>`;
 }
 
 function groupScreen(id: string) {
@@ -341,6 +342,7 @@ app.addEventListener("click", (e) => {
   if (t.closest("[data-capture]")) { flow.captureNow(); return; }
   if (t.closest("[data-notbig]")) { store.setBigFrom(null); keepScroll = true; render(); return; }
   if (t.closest("[data-capture2]")) { flow2.captureNow2(); return; }
+  if (t.closest("[data-sendstuck]")) { void sendStuck(VERSION); return; }
   if (t.closest("[data-capturex]")) { flowX.captureNowX(); return; }
   const stickerX = t.closest<SVGElement>("[data-stickerx]");
   if (stickerX) { flowX.onStickerX(+stickerX.dataset.stickerx!); keepScroll = true; render(); return; }

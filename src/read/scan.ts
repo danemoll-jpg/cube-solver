@@ -11,13 +11,15 @@ import { hsv, seenCentre, type Seen } from "./classify";
 export const MIN_CENTRE_S = 0.5;
 import type { RGB } from "./colour";
 import type { Scans, Slot } from "./faces";
-import { isUneven, MAX_GRID_SCORE, type GridRead } from "./grid";
+import { isSide, isUneven, type GridRead } from "./grid";
 
 export const WORD: Record<Exclude<Seen, null>, string> = { yellow: "yellow", green: "green", blue: "blue", warm: "orange or red", white: "white" };
 
 export interface Judgement {
   /** the slot this frame would fill, when it is good to capture */
   slot: Slot | null;
+  /** the side it is, even when some stickers are unsure (it may be taken anyway, see auto.ts) */
+  found: Slot | null;
   seen: Seen;
   /** all nine dots look like stickers */
   clear: boolean;
@@ -33,8 +35,8 @@ function sameSide(a: RGB[], b: RGB[]) {
 export function judge(r: GridRead, have: Scans, wantSlot?: Slot): Judgement {
   const seen = seenCentre(r.cells[4].rgb, Math.max(...r.cells.map((c) => Math.max(...c.rgb))));
   const clear = r.cells.every((c) => c.kind !== "bad" && !isUneven(c));
-  const no = (say: string): Judgement => ({ slot: null, seen, clear, say });
-  if (r.score > MAX_GRID_SCORE || !seen) return no("Fill the square with one side of the cube.");
+  const no = (say: string): Judgement => ({ slot: null, found: null, seen, clear, say });
+  if (!isSide(r) || !seen) return no("Fill the square with one side of the cube.");
   const samples = r.cells.map((c) => c.rgb);
   let slot: Slot | null;
   if (wantSlot) {
@@ -59,7 +61,7 @@ export function judge(r: GridRead, have: Scans, wantSlot?: Slot): Judgement {
     }
   }
   // the middle is the colour reference for its whole side: it must be clearly coloured (no shine)
-  if (hsv(r.cells[4].rgb).s < MIN_CENTRE_S) return { slot: null, seen, clear, say: `The middle looks pale or shiny. Tilt the cube a little.` };
-  if (!clear) return { slot: null, seen, clear, say: "Some stickers are hard to see (a shine, or too dark). Tilt the cube a little, or find more light." };
-  return { slot, seen, clear, say: `I see ${WORD[seen]} — hold still…` };
+  if (hsv(r.cells[4].rgb).s < MIN_CENTRE_S) return { slot: null, found: null, seen, clear, say: `The middle looks pale or shiny. Tilt the cube a little.` };
+  if (!clear) return { slot: null, found: isUneven(r.cells[4]) ? null : slot, seen, clear, say: "Some stickers are hard to see (a shine, or too dark). Tilt the cube a little, or find more light." };
+  return { slot, found: slot, seen, clear, say: `I see ${WORD[seen]} — hold still…` };
 }

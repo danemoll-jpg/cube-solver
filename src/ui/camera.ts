@@ -43,6 +43,15 @@ export function grab(src: CanvasImageSource, w: number, h: number, size: number)
 /** The last grabbed square as a small JPEG (for the check screen and "send what the app saw"). */
 export const lastJpeg = () => cv?.toDataURL("image/jpeg", 0.75) ?? "";
 
+/** The whole middle square as a JPEG, bigger than the app reads it (only for "Send what the app saw"). */
+export function snap(video: HTMLVideoElement, size: number): string {
+  const s = Math.min(video.videoWidth, video.videoHeight), c = document.createElement("canvas");
+  if (!s) return "";
+  c.width = c.height = Math.min(size, s);
+  c.getContext("2d")!.drawImage(video, (video.videoWidth - s) / 2, (video.videoHeight - s) / 2, s, s, 0, 0, c.width, c.height);
+  return c.toDataURL("image/jpeg", 0.8);
+}
+
 export async function fileImage(file: File): Promise<ImageBitmap> {
   return createImageBitmap(file);
 }

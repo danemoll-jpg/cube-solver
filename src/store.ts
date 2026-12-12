@@ -62,6 +62,11 @@ export interface Found { route: string; text: string; at: number; extra?: string
 export const getFound = () => get<Found | null>("found", null);
 export const setFound = (f: Found | null) => set("found", f);
 
+/** A side the auto-photo couldn't take within 8 s: the last one, until Dan sends it (or the next one). */
+export interface Stuck { pid: string; side: string; at: number; secs: number; why: Record<string, number>; jpeg: string; [more: string]: unknown }
+export const getStuck = () => get<Stuck | null>("stuck", null);
+export const setStuck = (s: Stuck) => set("stuck", s);
+
 export const getSlow = () => get<boolean>("slow", false);
 export const setSlow = (v: boolean) => set("slow", v);
 export const getLoop = () => get<boolean>("loop", false);

@@ -95,6 +95,14 @@
   Layout.px = bigger picture for many stickers; `CHECK_SECS=150 npm run scan:check …` (slow lock-on).
   Square-1 (v5.9, `src/read/sq1Scan.ts`): cube shape only, 6 photos (top, 4 sides, bottom), hold
   fitted (4 ways) by the middle layer's fixed left half; `src/read/scanSq.test.ts`. Square-2 deferred.
+- **Auto-photo, one rule for every scanner (v6.2, Dan: "auto-pic every time"):** `src/read/auto.ts` (`AutoShot`:
+  side found and held 0.6 s; with a shine 1.3 s, then taken anyway with those stickers "uneven" = unsure, red
+  ring; a bad frame costs its own time, never starts over), shared screen `src/ui/autoshot.ts` (outline fills
+  green, reason when waiting, flash + tick "side 2 of 4" + buzz; not taken in 8 s → last frame and reasons in
+  store "stuck", "Send what the app saw"). "Is a side there?" = fit score + outer edges + the **lines between
+  stickers** (`isSide` in `grid.ts`, `judgeShape` in `shapes.ts`): a messy room has none. Test any change on
+  the lifelike hand-held pictures (`src/read/synthreal.ts`, `auto.test.ts`; videos: scene "hand" in both
+  make-*-video scripts), not only the tidy fake ones: those never showed the problem.
 - Square-1 "Get it into a cube" = shape map (v6.0): `src/cube/sq1shapes.ts` (all 170 shape pairs,
   shortest slices to a cube, from the shape alone), screens `src/ui/sq1map.ts` (corners on top → top
   layer → pairs coloured by distance → line up with the red cut, slice, next); arrows checked in

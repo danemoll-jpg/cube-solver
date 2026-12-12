@@ -4,6 +4,8 @@
 // hold steady, sides known by the order shown, then "Is this your puzzle?"
 // (tap to fix, red rings, never a different puzzle) and on to the step — for
 // any shape of side. Each puzzle brings its own description (ScanDef).
+import * as auto from "./autoshot";
+import { sameSide } from "../read/auto";
 import { dotsOf, findShape, isUnevenS, judgeShape, nominalPlace, scorePlace, SHAPE_SIZE, toPic, type Layout, type Place, type ShapeRead } from "../read/shapes";
 import type { RGB } from "../read/colour";
 import { groupRoute } from "../data";
@@ -13,7 +15,7 @@ import { sendReport } from "./send";
 
 type Header = (title: string, back?: string, route?: string) => string;
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
-const STEADY_MS = 500, FRAME_MS = 120;
+const FRAME_MS = 120;
 
 export interface ScanX { samples: RGB[]; uneven?: boolean[]; jpeg?: string; grid?: Place; manual?: boolean }
 export type ScansX = Record<string, ScanX>;
@@ -78,7 +80,7 @@ const pxOf = (L: Layout) => L.px ?? SHAPE_SIZE;
 function guideSvg(L: Layout): string {
   const pl = nominalPlace(pxOf(L));
   const pts = L.outline.map((p) => toPic(pl, p).map((v) => v.toFixed(1)).join(",")).join(" ");
-  return `<polygon points="${pts}" fill="none" stroke="#fff" stroke-opacity=".85" stroke-width="1.6" stroke-dasharray="6 4" stroke-linejoin="round"/>`;
+  return `<polygon points="${pts}" fill="none" stroke="#fff" stroke-opacity=".85" stroke-width="1.6" stroke-dasharray="6 4" stroke-linejoin="round"/><polygon class="fill" pathLength="100" points="${pts}"/>`;
 }
 
 export function scanScreenX(header: Header, arg?: string): string {
@@ -96,7 +98,7 @@ export function scanScreenX(header: Header, arg?: string): string {
       <svg class="guide" id="guide" viewBox="0 0 ${pxOf(D.layout(slot))} ${pxOf(D.layout(slot))}" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
         <g id="outline">${guideSvg(D.layout(slot))}</g><g id="dotg"></g>
       </svg>
-      <div class="flash" id="flash"></div>
+      ${auto.overlay}
     </div>
     <p class="say" id="say">Starting the camera…</p>
     ${redo ? "" : progress()}
@@ -105,7 +107,6 @@ export function scanScreenX(header: Header, arg?: string): string {
 }
 
 let timer: number | null = null;
-let hist: { t: number; rgb: RGB[]; place: Place }[] = [];
 let last: ShapeRead | null = null;
 let justTaken: RGB[] | undefined;
 /** where the last side was taken: while the same picture is still there, it's the same side (not a new one found a bit to the side) */
@@ -127,8 +128,8 @@ export async function startScanScreenX() {
     shoot.innerHTML = `<label class="btn big">📷 Take a photo of this side<input type="file" accept="image/*" capture="environment" data-scanfilex hidden></label>`;
     return;
   }
-  shoot.innerHTML = `<button type="button" class="chip" data-capturex>Take it now</button>`;
-  hist = [];
+  shoot.innerHTML = auto.shootHtml("data-capturex");
+  auto.begin(D.pid, nextSlot() ?? "");
   timer = window.setInterval(() => tick(video), FRAME_MS);
 }
 
@@ -156,54 +157,42 @@ function drawDots(L: Layout, r: ShapeRead, ok: boolean) {
 function tick(video: HTMLVideoElement) {
   if (!document.body.contains(video)) { stopLoopX(); return; }
   const slot = nextSlot();
-  if (!slot) return;
+  if (!slot || auto.paused()) return;
   const L = D.layout(slot), S = pxOf(L);
   const img = grab(video, video.videoWidth, video.videoHeight, S);
   if (!img) return;
   if (justTaken && justAt) {
     const same = scorePlace(img, justAt.layout, justAt.place, nominalPlace(S));
-    if (same.cells.every((c, k) => near(c.rgb, justTaken![k], 90))) { hist = []; setSay("Got that side ✓ Now turn it as the words above say."); return; }
+    if (sameSide(same.cells.map((c) => c.rgb), justTaken, same.cells.map(isUnevenS))) { setSay("Got that side ✓ Now turn it as the words above say."); return; }
     justAt = undefined;
   }
   const r = findShape(img, L, last?.place);
   last = r;
   const j = judgeShape(r, justTaken, `one side of the ${D.noun}`);
-  drawDots(L, r, j.ok);
-  (window as unknown as { __scanx: unknown }).__scanx = { score: +r.score.toFixed(2), ok: j.ok, say: j.say };
-  setSay(j.say);
-  if (!j.ok) { hist = []; return; }
-  const now = performance.now();
-  const rgb = r.cells.map((c) => c.rgb);
-  const prev = hist[hist.length - 1];
-  const steady = prev && rgb.every((c, k) => near(c, prev.rgb[k], 60)) && Math.hypot(r.place.cx - prev.place.cx, r.place.cy - prev.place.cy) < S * 0.04;
-  if (!steady) hist = [];
-  hist.push({ t: now, rgb, place: r.place });
-  if (now - hist[0].t >= STEADY_MS) capture(r, false);
+  drawDots(L, r, j.found);
+  const uneven = r.cells.map(isUnevenS);
+  const a = auto.look({ key: slot, found: j.found, same: j.same, say: j.say, cells: r.cells, uneven, S, x: r.place.cx, y: r.place.cy, fill: r.place.size / nominalPlace(S).size, score: r.score, edge: r.edge }, video);
+  (window as unknown as { __scanx: unknown }).__scanx = { score: +r.score.toFixed(2), edge: +r.edge.toFixed(2), ok: j.ok, found: j.found, say: a.say };
+  setSay(a.say);
+  if (a.take) capture(r, a.take.samples, a.take.uneven, false);
 }
 
-const near = (a: RGB, b: RGB, d: number) => Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) + Math.abs(a[2] - b[2]) < d;
-const med = (cs: RGB[]): RGB => { const m = (i: number) => cs.map((c) => c[i]).sort((a, b) => a - b)[cs.length >> 1]; return [m(0), m(1), m(2)]; };
 const htmlEl = (html: string) => { const t = document.createElement("template"); t.innerHTML = html.trim(); return t.content.firstElementChild!; };
 
 export function captureNowX() {
-  if (last) capture(last, true);
+  if (last && !auto.paused()) capture(last, last.cells.map((c) => c.rgb), last.cells.map(isUnevenS), true);
 }
 
-function capture(r: ShapeRead, manual: boolean) {
+function capture(r: ShapeRead, samples: RGB[], uneven: boolean[], manual: boolean) {
   const slot = nextSlot();
   if (!slot) return;
-  const frames = hist.length >= 2 && !manual ? hist.map((h) => h.rgb) : [r.cells.map((c) => c.rgb)];
-  const samples = r.cells.map((_, k) => med(frames.map((f) => f[k])));
-  scans[slot] = { samples, uneven: r.cells.map(isUnevenS), jpeg: lastJpeg(), grid: r.place, manual };
+  scans[slot] = { samples, uneven, jpeg: lastJpeg(), grid: r.place, manual };
   justTaken = samples;
   justAt = { place: r.place, layout: D.layout(slot) };
-  hist = [];
   last = null;
-  navigator.vibrate?.(70);
-  const fl = document.getElementById("flash");
-  if (fl) { fl.classList.remove("go"); void fl.offsetWidth; fl.classList.add("go"); }
   const next = redo ? null : nextSlot();
-  if (!next) return finish();
+  auto.gotIt(redo ? 1 : Object.keys(scans).length, redo ? 1 : D.slots.length, next);
+  if (!next) { stopLoopX(); return auto.afterTick(document.getElementById("video"), finish); }
   const askEl = document.getElementById("ask");
   if (askEl) askEl.innerHTML = D.ask(next, false);
   const ol = document.getElementById("outline");
@@ -333,7 +322,7 @@ export async function shareReadingX(version: string) {
     app: "where-was-i", version, kind: `face-scan-${D.pid}`, ...saved,
     photos: D.slots.map((s) => saved.scans[s]?.jpeg ?? ""), photoNames: D.slots,
     shown: r?.shown, problem: r?.problem, doubtful: r?.doubtful,
-    screen: [innerWidth, innerHeight], agent: navigator.userAgent,
+    stuck: auto.stuckFor(D.pid), screen: [innerWidth, innerHeight], agent: navigator.userAgent,
   }, null, 1);
   const btn = document.querySelector<HTMLElement>("[data-sharex]");
   const how = await sendReport(json, `scan-${D.pid}-${new Date(saved.at).toISOString().slice(0, 16).replace(/[:T]/g, "-")}.json`, `What the cube app saw (${D.pid})`);

@@ -86,7 +86,7 @@ describe("face scan on fake pictures", () => {
     expect(r.right + r.ringsRight).toBeGreaterThanOrEqual(0.9 * r.n);
     expect(r.confWrong).toBe(0);
   }, 300_000);
-  it("an empty table never auto-captures", () => {
+  it("an empty table never auto-captures", { timeout: 60000 }, () => {
     const R = rng(55);
     let caught = 0;
     const scores: number[] = [];

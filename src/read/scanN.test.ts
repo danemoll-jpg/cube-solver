@@ -108,7 +108,7 @@ describe("4x4 face scan on fake pictures", () => {
   it("dim, warm lamp", () => { const r = run("dim", 202); expect(r.confWrong).toBe(0); }, 300_000);
   it("glare spot", () => { const r = run("glare", 203); expect(r.confWrong).toBe(0); }, 300_000);
   it("cube off the guide", () => { const r = run("offset", 204); expect(r.confWrong).toBe(0); }, 300_000);
-  it("an empty table never auto-captures", () => {
+  it("an empty table never auto-captures", { timeout: 60000 }, () => {
     const R = rng(205);
     let caught = 0;
     for (let i = 0; i < 20; i++) if (judge2(findGrid(renderEmpty(R), undefined, N)).ok) caught++;

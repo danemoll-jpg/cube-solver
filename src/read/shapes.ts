@@ -6,6 +6,7 @@
 // spot where every cell is an even patch of sticker colour and the outline
 // has a clear change just outside it (the puzzle's black body / the table).
 import { hsv, kindOf, type Kind } from "./classify";
+import { sameSide } from "./auto";
 import { median, pixel, type Img, type RGB } from "./colour";
 
 export type Pt = [number, number];
@@ -25,7 +26,7 @@ export interface Layout {
 /** Where the side is in the picture: middle, size of one side unit in pixels, tilt. */
 export interface Place { cx: number; cy: number; size: number; rot: number }
 export interface ShapeCell { rgb: RGB; spread: number; slope: number; kind: Kind }
-export interface ShapeRead { place: Place; cells: ShapeCell[]; score: number; /** share of the outline with a clear change across it (0–1) */ edge: number }
+export interface ShapeRead { place: Place; cells: ShapeCell[]; score: number; /** share of the outline with a clear change across it (0–1) */ edge: number; /** share of the lines between stickers that can be seen (0–1) */ lines: number }
 
 /** Analysis picture size (the middle square of the camera picture), as the cube scans. */
 export const SHAPE_SIZE = 200;
@@ -111,6 +112,29 @@ function gapsOf(L: Layout): [number, Pt][] {
   if (!g) { g = L.cells.flatMap((poly, k) => poly.map((a, i): [number, Pt] => { const b = poly[(i + 1) % poly.length]; return [k, [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]]; })); GAPS.set(L, g); }
   return g;
 }
+/** Two stickers side by side, and where the line between them runs. */
+const INNER = new WeakMap<Layout, [number, number, Pt][]>();
+function innerOf(L: Layout): [number, number, Pt][] {
+  let g = INNER.get(L);
+  if (!g) {
+    const all = gapsOf(L), tol = L.r * 0.7;
+    g = all.flatMap(([a, p], i): [number, number, Pt][] => { const j = all.findIndex(([b, q], jj) => jj > i && b !== a && Math.hypot(p[0] - q[0], p[1] - q[1]) < tol); return j < 0 ? [] : [[a, all[j][0], [(p[0] + all[j][1][0]) / 2, (p[1] + all[j][1][1]) / 2]]]; });
+    INNER.set(L, g);
+  }
+  return g;
+}
+/** Share of the lines between stickers that show: a darker groove, or a different colour either side. */
+function linesSeen(img: Img, L: Layout, pl: Place, cells: ShapeCell[]): number {
+  const inner = innerOf(L);
+  if (!inner.length) return 1;
+  let seen = 0;
+  for (const [a, b, p] of inner) {
+    const lo = Math.min(lum(cells[a].rgb), lum(cells[b].rgb)), d = L.r * 0.35;
+    const l = Math.min(...[[0, 0], [d, 0], [-d, 0], [0, d], [0, -d]].map(([x, y]) => lum(pixel(img, ...toPic(pl, [p[0] + x, p[1] + y])))));
+    if ((lo - l) / (lo * 0.25 + 4) > 0.3 || diff(cells[a].rgb, cells[b].rgb) > 0.2) seen++;
+  }
+  return seen / inner.length;
+}
 const lum = (c: RGB) => c[0] * 0.3 + c[1] * 0.59 + c[2] * 0.11;
 /** Weight of "the lines between stickers are darker than the stickers" (lines the dots up on small stickers). */
 export const GAP_WEIGHT = 1.0;
@@ -139,7 +163,7 @@ export function scorePlace(img: Img, L: Layout, pl: Place, nominal: Place): Shap
     s += (1 - dark / gaps.length) * GAP_WEIGHT;
   }
   s += 0.6 * (Math.abs(Math.log(pl.size / nominal.size)) + (Math.abs(pl.cx - nominal.cx) + Math.abs(pl.cy - nominal.cy)) / nominal.size + Math.abs(pl.rot) / 0.4);
-  return { place: pl, cells, score: s, edge: edgeShare };
+  return { place: pl, cells, score: s, edge: edgeShare, get lines() { return linesSeen(img, L, pl, cells); } };
 }
 
 /** Best placement near the guide (and near last frame's, if any). */
@@ -169,7 +193,7 @@ export function findShape(img: Img, L: Layout, prev?: Place): ShapeRead {
   // live: start from last frame's spot; if that still fits well, that's it (fast)
   if (prev) {
     const r = polish(img, L, scorePlace(img, L, prev, nom), nom);
-    if (r.score < MAX_SHAPE_SCORE * 0.6 && r.edge >= MIN_SHAPE_EDGE) return r;
+    if (r.score < MAX_SHAPE_SCORE * 0.6 && r.edge >= MIN_SHAPE_EDGE && r.lines >= MIN_SHAPE_LINES) return r;
   }
   const D = nom.size;
   const coarse: ShapeRead[] = [];
@@ -192,16 +216,17 @@ export function findShape(img: Img, L: Layout, prev?: Place): ShapeRead {
 export const MAX_SHAPE_SCORE = 2.0;
 /** …and the outline must stand out from what's around it this much (a side half on the table doesn't). */
 export const MIN_SHAPE_EDGE = 0.85;
+/** …and this share of the lines between its stickers must show: a messy room has no grooves in the right places (v6.2, auto.test.ts). */
+export const MIN_SHAPE_LINES = 0.7;
 
 /** The live scan's judgement of one frame (any shape): take it when the dots are clear, steady, and not the side just taken. */
-export interface JudgeShape { ok: boolean; clear: boolean; say: string }
-const close = (a: RGB, b: RGB, d: number) => Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) + Math.abs(a[2] - b[2]) < d;
+export interface JudgeShape { ok: boolean; clear: boolean; /** the side is there (it may be taken even with some stickers unsure, see auto.ts) */ found: boolean; same: boolean; say: string }
 export function judgeShape(r: ShapeRead, last?: RGB[], what = "one side of the puzzle", maxScore = MAX_SHAPE_SCORE): JudgeShape {
   const clear = r.cells.every((c) => c.kind !== "bad" && !isUnevenS(c));
-  if (r.score > maxScore || r.edge < MIN_SHAPE_EDGE) return { ok: false, clear, say: `Fill the outline with ${what}.` };
-  if (last && r.cells.every((c, k) => close(c.rgb, last[k], 70))) return { ok: false, clear, say: "Got that side ✓ Now turn it as the words above say." };
-  if (!clear) return { ok: false, clear, say: "Some stickers are hard to see (a shine, or too dark). Tilt it a little, or find more light." };
-  return { ok: true, clear, say: "Hold still…" };
+  if (r.score > maxScore || r.edge < MIN_SHAPE_EDGE || r.lines < MIN_SHAPE_LINES) return { ok: false, clear, found: false, same: false, say: `Fill the outline with ${what}.` };
+  if (sameSide(r.cells.map((c) => c.rgb), last, r.cells.map((c) => c.kind === "bad" || isUnevenS(c)))) return { ok: false, clear, found: false, same: true, say: "Got that side ✓ Now turn it as the words above say." };
+  if (!clear) return { ok: false, clear, found: true, same: false, say: "Some stickers are hard to see (a shine, or too dark). Tilt it a little, or find more light." };
+  return { ok: true, clear, found: true, same: false, say: "Hold still…" };
 }
 /** Same rule as the cubes (grid.ts): a shine or an edge in the patch makes it unsure. */
 export const isUnevenS = (c: { rgb: RGB; spread: number; slope: number }) => c.slope > 15 || c.spread > 0.5 * (0.16 * hsv(c.rgb).v + 10);

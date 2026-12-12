@@ -183,3 +183,11 @@ ol.steps { padding-left: 22px; line-height: 1.5; }
 .shape-chain { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
 p.small { font-size: 14px; color: var(--muted); }
 .check-line { text-align: center; font-size: 15px; margin: 4px 0 10px; }
+/* The auto-photo (v6.2): outline fills while held, then a big tick */
+.guide .fill { fill: none; stroke: #22c55e; stroke-width: 4.5; stroke-linejoin: round; stroke-dasharray: 100; stroke-dashoffset: 100; transition: stroke-dashoffset .15s linear; }
+.got { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; color: #fff; font-size: 22px; background: rgba(10, 60, 30, .72); opacity: 0; pointer-events: none; }
+.got .tick { display: grid; place-items: center; width: 92px; height: 92px; border-radius: 50%; background: #22c55e; color: #fff; font-size: 58px; font-weight: 700; margin-bottom: 6px; }
+.got b { font-size: 30px; }
+.got.go { animation: got 1.1s ease-out; }
+@keyframes got { 0%, 75% { opacity: 1; } 100% { opacity: 0; } }
+.auto-note { margin: 0; font-size: 16px; font-weight: 600; }

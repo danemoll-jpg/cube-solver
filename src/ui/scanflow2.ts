@@ -17,17 +17,18 @@ import { findStepN, routeForN, type FoundN } from "../read/stageN";
 import { noteFor } from "./scanflow";
 import type { RGB } from "../read/colour";
 import { FACELETS2, readFaces2, SLOTS2, type Reading2, type Scans2, type Slot2 } from "../read/faces2";
-import { cellCentres, findGrid, isUneven, nominalGrid, SCAN_SIZE, type Grid, type GridRead } from "../read/grid";
+import { cellCentres, findGrid, isUneven, nominalGrid, SCAN_SIZE, type GridRead } from "../read/grid";
 import { judge2 } from "../read/scan2";
 import { findStep2, routeFor2, type Found2 } from "../read/stage2";
 import * as store from "../store";
 import { fileImage, grab, lastJpeg, startCamera, stopCamera } from "./camera";
 import { sendReport } from "./send";
+import * as auto from "./autoshot";
 
 type Header = (title: string, back?: string, route?: string) => string;
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
 const CYCLE: Face[] = ["U", "D", "F", "B", "R", "L"];
-const STEADY_MS = 500, FRAME_MS = 110;
+const FRAME_MS = 110;
 
 /** Which puzzle these screens are for: the 2x2, the 4x4 or (Round 11) the 5x5. */
 let P: { pid: string; N: 2 | 4 | 5 | 6 | 7 } = { pid: "2x2", N: 2 };
@@ -95,9 +96,10 @@ export function scanScreen2(header: Header, arg?: string): string {
     <div class="viewfinder"><video id="video" autoplay playsinline muted></video>
       <svg class="guide" viewBox="0 0 ${SCAN_SIZE} ${SCAN_SIZE}" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
         <rect x="${g.cx - h}" y="${g.cy - h}" width="${g.size}" height="${g.size}" rx="10" fill="none" stroke="#fff" stroke-opacity=".85" stroke-width="1.6" stroke-dasharray="6 4"/>
+        <rect class="fill" pathLength="100" x="${g.cx - h}" y="${g.cy - h}" width="${g.size}" height="${g.size}" rx="10"/>
         <g id="dotg"></g>
       </svg>
-      <div class="flash" id="flash"></div>
+      ${auto.overlay}
     </div>
     <p class="say" id="say">Starting the camera…</p>
     ${redo ? "" : progress()}
@@ -106,7 +108,6 @@ export function scanScreen2(header: Header, arg?: string): string {
 }
 
 let timer: number | null = null;
-let hist: { t: number; rgb: RGB[]; grid: Grid }[] = [];
 let last: GridRead | null = null;
 /** The side just taken (so the same side isn't taken twice before Dan turns the cube). */
 let justTaken: RGB[] | undefined;
@@ -125,8 +126,9 @@ export async function startScanScreen2() {
     shoot.innerHTML = `<label class="btn big">📷 Take a photo of this side<input type="file" accept="image/*" capture="environment" data-scanfile2 hidden></label>`;
     return;
   }
-  shoot.innerHTML = `<button type="button" class="chip" data-capture2>Take it now</button>`;
-  hist = [];
+  shoot.innerHTML = auto.shootHtml("data-capture2");
+  last = null;
+  auto.begin(P.pid, nextSlot() ?? "");
   timer = window.setInterval(() => tick(video), FRAME_MS);
 }
 
@@ -153,45 +155,34 @@ function drawDots(r: GridRead, ok: boolean) {
 
 function tick(video: HTMLVideoElement) {
   if (!document.body.contains(video)) { stopLoop2(); return; }
+  if (auto.paused()) return;
   const img = grab(video, video.videoWidth, video.videoHeight, SCAN_SIZE);
   if (!img) return;
   const r = findGrid(img, last?.grid, P.N);
   last = r;
   const j = judge2(r, justTaken);
-  drawDots(r, j.ok);
-  (window as unknown as { __scan2: unknown }).__scan2 = { score: +r.score.toFixed(2), ok: j.ok, say: j.say };
-  setSay(j.say);
-  if (!j.ok) { hist = []; return; }
-  const now = performance.now();
-  const rgb = r.cells.map((c) => c.rgb);
-  const prev = hist[hist.length - 1];
-  const steady = prev && rgb.every((c, k) => near(c, prev.rgb[k], 60)) && Math.hypot(r.grid.cx - prev.grid.cx, r.grid.cy - prev.grid.cy) < SCAN_SIZE * 0.04;
-  if (!steady) hist = [];
-  hist.push({ t: now, rgb, grid: r.grid });
-  if (now - hist[0].t >= STEADY_MS) capture(r, false);
+  drawDots(r, j.found);
+  const a = auto.look({ key: nextSlot() ?? "", found: j.found, same: j.same, say: j.say, cells: r.cells, uneven: r.cells.map(isUneven), S: SCAN_SIZE, x: r.grid.cx, y: r.grid.cy, fill: r.grid.size / nominalGrid(SCAN_SIZE, P.N).size, score: r.score, edge: r.rim }, video);
+  (window as unknown as { __scan2: unknown }).__scan2 = { score: +r.score.toFixed(2), ok: j.ok, found: j.found, say: a.say };
+  setSay(a.say);
+  if (a.take) capture(r, a.take.samples, a.take.uneven, false);
 }
 
-const near = (a: RGB, b: RGB, d: number) => Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) + Math.abs(a[2] - b[2]) < d;
-const med = (cs: RGB[]): RGB => { const m = (i: number) => cs.map((c) => c[i]).sort((a, b) => a - b)[cs.length >> 1]; return [m(0), m(1), m(2)]; };
 const htmlEl = (html: string) => { const t = document.createElement("template"); t.innerHTML = html.trim(); return t.content.firstElementChild!; };
 
 export function captureNow2() {
-  if (last) capture(last, true);
+  if (last && !auto.paused()) capture(last, last.cells.map((c) => c.rgb), last.cells.map(isUneven), true);
 }
 
-function capture(r: GridRead, manual: boolean) {
+function capture(r: GridRead, samples: RGB[], uneven: boolean[], manual: boolean) {
   const slot = nextSlot();
   if (!slot) return;
-  const frames = hist.length >= 2 && !manual ? hist.map((h) => h.rgb) : [r.cells.map((c) => c.rgb)];
-  const samples = r.cells.map((_, k) => med(frames.map((f) => f[k])));
-  scans[slot] = { samples, uneven: r.cells.map(isUneven), jpeg: lastJpeg(), grid: r.grid, manual };
+  scans[slot] = { samples, uneven, jpeg: lastJpeg(), grid: r.grid, manual };
   justTaken = samples;
-  hist = [];
-  navigator.vibrate?.(70);
-  const fl = document.getElementById("flash");
-  if (fl) { fl.classList.remove("go"); void fl.offsetWidth; fl.classList.add("go"); }
+  last = null;
   const next = redo ? null : nextSlot();
-  if (!next) return finish();
+  auto.gotIt(redo ? 1 : Object.keys(scans).length, redo ? 1 : 5, next);
+  if (!next) { stopLoop2(); return auto.afterTick(document.getElementById("video"), finish); }
   const askEl = document.getElementById("ask");
   if (askEl) askEl.innerHTML = ask(next);
   document.querySelector(".progress")?.replaceWith(htmlEl(progress()));
@@ -365,7 +356,7 @@ export async function shareReading2(version: string) {
     app: "where-was-i", version, kind: `face-scan-${P.pid}`, ...saved,
     photos: SLOTS2.map((s) => saved.scans[s]?.jpeg ?? ""), photoNames: SLOTS2,
     shown: r?.shown, problem: r?.problem, doubtful: r?.doubtful, conflicts: r?.conflicts,
-    screen: [innerWidth, innerHeight], agent: navigator.userAgent,
+    stuck: auto.stuckFor(P.pid), screen: [innerWidth, innerHeight], agent: navigator.userAgent,
   }, null, 1);
   const btn = document.querySelector<HTMLElement>("[data-share2]");
   const how = await sendReport(json, `cube-scan-${P.pid}-${new Date(saved.at).toISOString().slice(0, 16).replace(/[:T]/g, "-")}.json`, `What the cube app saw (${P.pid})`);
