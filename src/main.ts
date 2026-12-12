@@ -39,7 +39,7 @@ const SHAPED: Record<string, () => flowX.ScanDef> = {
 
 registerSW({ immediate: true });
 /** Shown on the home screen; bump it with every build Dan should check. */
-const VERSION = "6.3";
+const VERSION = "6.4";
 
 const app = document.getElementById("app")!;
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
@@ -113,7 +113,7 @@ function home() {
   ).join("");
   const later = LATER.map((l) => `<div class="tile off" aria-disabled="true">${laterIcon(l.icon)}<span>${esc(l.name)}</span><small>later</small></div>`).join("");
   return `${header("Where was I?")}
-    <main><p class="lead">Which kind of puzzle are you solving?</p><div class="tiles">${groups}${later}</div><p class="version">Version ${VERSION} — hold it like this, checked</p></main>`;
+    <main><p class="lead">Which kind of puzzle are you solving?</p><div class="tiles">${groups}${later}</div><p class="version">Version ${VERSION} — new: Skewb</p></main>`;
 }
 
 function groupScreen(id: string) {
@@ -155,7 +155,7 @@ function whereAmI(p: Puzzle) {
     .map((st) => `<a class="step" href="#/${p.id}/${st.id}" aria-label="${esc(st.looksLike)}"><span class="pics">${progressSvgs(p, list, st, 112).join("")}</span><span class="step-text">Next: ${esc(st.title)}<small>${esc(st.label)}</small></span></a>`)
     .join("");
   return `${header(p.name, SCANS.has(p.id) ? `/${p.id}` : groupRoute(p.id), route)}<main>${pinnedBanner(route)}
-    ${methods}<p class="lead">Which picture looks most like your cube?</p><p class="legend"><span class="sw on"></span>coloured = already done <span class="sw"></span>grey = not done yet (any colours)</p><div class="steps">${stages}</div>${toggle}</main>`;
+    ${methods}<p class="lead">Which picture looks most like your ${p.shape && p.shape !== "cube" ? "puzzle" : "cube"}?</p><p class="legend"><span class="sw on"></span>coloured = already done <span class="sw"></span>grey = not done yet (any colours)</p><div class="steps">${stages}</div>${toggle}</main>`;
 }
 
 function stageScreen(p: Puzzle, st: Stage) {
@@ -228,7 +228,7 @@ function card(p: Puzzle, st: Stage, c: AlgCase | null) {
     // Dan asked for the names (2026-12-10): the case's nickname big, and the moves as named chunks
     const [num, nick] = c.label.includes(" · ") ? c.label.split(" · ") : /perm/.test(c.label) ? ["", c.label] : [c.label, ""];
     body = `<div class="case-head">${casePic(p, st, c, 132)}<div>${nick ? `<p class="case-name">${esc(nick)}</p>` : ""}<p class="hint">${esc(c.hint ?? "")}</p>${num ? `<small class="label">${esc(num)}</small>` : ""}</div></div>
-      <div class="chunks" id="chunks" data-alg="${esc(shown[0])}">${chunksHtml(shown[0])}</div>
+      <div class="chunks" id="chunks" data-alg="${esc(shown[0])}">${chunksHtml(shown[0])}</div>${p.letters ? `<p class="hint-line">${esc(p.letters)}</p>` : ""}
       <div id="player" class="player" data-alg="${esc(flow.playFor(route, shown[0]))}"><p class="loading">Loading animation…</p></div>
       <details class="algs" ${c.algs.length > 1 ? "open" : ""}><summary>Moves${c.algs.length > 1 ? ` (${c.algs.length} versions)` : ""}</summary><ul>${algs}</ul></details>`;
   } else {

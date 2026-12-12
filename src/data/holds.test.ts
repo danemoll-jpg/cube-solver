@@ -11,6 +11,7 @@ import { caseStateP, pieceOfP } from "../cube/pyra";
 import { applyAlg, caseState, piecesHome, isCorner as corner3, type Vec } from "../cube/sim";
 import { caseStateN, coloursN, faceOfN, kindN, solvedN } from "../cube/simN";
 import { caseStateSq1, caseStateSq2, isCorner as cornerSq, PIECE, pieceOf, shapeOf, solvedSq1 } from "../cube/sq1";
+import { caseStateS, coloursS } from "../cube/skewb";
 import { cube2 } from "./cube2";
 import { cube3 } from "./cube3";
 import { cube4, cube4yau, cube5, cube5yau, cube6, cube7 } from "./big";
@@ -19,6 +20,7 @@ import { megaminx } from "./megaminx";
 import { pyraminx } from "./pyraminx";
 import { pyraminx4, pyraminx5, pyraminx6, pyraminx7 } from "./pyraN";
 import { square1 } from "./sq1";
+import { skewb } from "./skewb";
 import { square2 } from "./sq2";
 import type { AlgCase, Puzzle } from "./types";
 
@@ -310,6 +312,32 @@ const SQ: Rule<SF>[] = [
   [/Three pieces at the top's front \(left, middle, right\) go round/, (_, f) => eq(f.changed.map(String), ["0", "10", "11"])],
 ];
 
+// ---------- Skewb ----------
+const PL: Record<string, string> = { "front left": "-1,1,1", "back right": "1,1,-1", "front right": "1,1,1", "back left": "-1,1,-1" };
+const DIR: Record<string, string> = { you: "0,0,1", front: "0,0,1", up: "0,1,0", right: "1,0,0", left: "-1,0,0", back: "0,0,-1" };
+const SIDE_S: Record<Side, string> = { front: "F", back: "B", left: "L", right: "R" };
+function skewbFacts(c: AlgCase) {
+  const s = caseStateS(c.algs[0]), col = coloursS(s);
+  const white = s.find((k) => k.home.join() === "1,-1,1" && k.homeN[1] === -1)!; // the white of the front-right corner
+  return { col, white, yellow: (p: string, d: string) => col.get(`${PL[p]}|${DIR[d]}`) === "U", mid: (d: Side) => col.get(`${DIR[d]}|${DIR[d]}`)!, up: Object.keys(PL).filter((p) => col.get(`${PL[p]}|0,1,0`) === "U") };
+}
+type KF = ReturnType<typeof skewbFacts>;
+const right4 = (f: KF) => SIDES.filter((d) => f.mid(d) === SIDE_S[d]);
+const whiteAt = (f: KF, pos: string, d: string) => f.white.pos.join() === pos && f.white.n.join() === DIR[d];
+const SKEWB: Rule<KF>[] = [
+  [/· (Front left|Back right), white (?:on the |at the |facing )?(left|right|back|you|up)/, (m, f) => whiteAt(f, PL[m[1].toLowerCase()], m[2])],
+  [/on top at the (front left|back right), its white (?:on the|facing) (left|right|back|you|up)(?: side)?/, (m, f) => whiteAt(f, PL[m[1]], m[2])],
+  [/in its gap(?: but twisted)?,(?: its)? white (?:on the|facing) (right|you)(?: side)?/i, (m, f) => whiteAt(f, "1,-1,1", m[1])],
+  [/Find the side with two yellows along its top edge and hold it at the back\. The front corners' yellows face left and right/, (_, f) => f.yellow("back left", "back") && f.yellow("back right", "back") && f.yellow("front left", "left") && f.yellow("front right", "right")],
+  [/No yellow on top/, (_, f) => f.up.length === 0],
+  [/hold them at the back left and front right, so the front left corner's yellow faces you/, (_, f) => eq(f.up, ["back left", "front right"]) && f.yellow("front left", "you")],
+  [/Find the yellow middle on one of the sides\. Hold that side on the left/, (_, f) => f.mid("left") === "U"],
+  [/Every middle has swapped with the one across from it/, (_, f) => f.mid("front") === "B" && f.mid("back") === "F" && f.mid("left") === "R" && f.mid("right") === "L"],
+  [/One side is already right: hold it on the left/, (_, f) => eq(right4(f), ["left"])],
+  [/The front's middle has the (back|right) side's colour/, (m, f) => f.mid("front") === SIDE_S[m[1] as Side]],
+  [/front and left have swapped \(and back and right\)/, (_, f) => f.mid("front") === "L" && f.mid("left") === "F" && f.mid("back") === "R" && f.mid("right") === "B"],
+];
+
 describe("every hold instruction matches its moves (checked on the simulators)", () => {
   const lost: (() => string[])[] = [];
   function add<F>(name: string, ps: [Puzzle, (c: AlgCase) => F][], rules: Rule<F>[]) {
@@ -322,6 +350,7 @@ describe("every hold instruction matches its moves (checked on the simulators)",
   add("pyraminxes", [pyraminx, pyraminx4, pyraminx5, pyraminx6, pyraminx7].map((p) => [p, pyraFacts(p.size)]), PYRA);
   add("megaminxes", [megaminx, gigaminx, teraminx, masterKilominx, eliteKilominx].map((p) => [p, minxFacts(p.twisty)]), MEGA);
   add("squares", [[square1, sqFacts(false)], [square2, sqFacts(true)]], SQ);
+  add("skewb", [[skewb, skewbFacts]], SKEWB);
   it("every check is used (a reworded hint can't quietly lose its check)", () => {
     expect(lost.flatMap((f) => f())).toEqual([]);
   });

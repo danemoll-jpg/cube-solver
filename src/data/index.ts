@@ -7,9 +7,10 @@ import { megaminx } from "./megaminx";
 import { eliteKilominx, gigaminx, masterKilominx, teraminx } from "./minxN";
 import { square1 } from "./sq1";
 import { square2 } from "./sq2";
+import { skewb } from "./skewb";
 import { pyraminx4, pyraminx5, pyraminx6, pyraminx7 } from "./pyraN";
 
-export const PUZZLES: Puzzle[] = [cube3, cube2, cube4, cube5, cube6, cube7, pyraminx, pyraminx5, megaminx, masterKilominx, gigaminx, eliteKilominx, teraminx, square1, square2];
+export const PUZZLES: Puzzle[] = [cube3, cube2, cube4, cube5, cube6, cube7, pyraminx, pyraminx5, megaminx, masterKilominx, gigaminx, eliteKilominx, teraminx, square1, square2, skewb];
 
 /** Built and tested but not on the home screen: Dan doesn't own these (2026-12-11). Their links still open. */
 export const HIDDEN: Puzzle[] = [pyraminx4, pyraminx6, pyraminx7];
@@ -20,7 +21,7 @@ export const LATER: { name: string; icon: string }[] = [
 
 /** The home screen's groups (Dan, 2026-12-11: "group it by type then you drill down"). */
 export const GROUPS: { id: string; name: string; puzzles: Puzzle[] }[] = [
-  { id: "cubes", name: "Cubes", puzzles: [cube2, cube3, cube4, cube5, cube6, cube7] },
+  { id: "cubes", name: "Cubes", puzzles: [cube2, cube3, cube4, cube5, cube6, cube7, skewb] },
   { id: "minx", name: "Megaminx family", puzzles: [megaminx, masterKilominx, gigaminx, eliteKilominx, teraminx] },
   { id: "pyra", name: "Pyraminx", puzzles: [pyraminx, pyraminx5] },
   { id: "square", name: "Square-1 and Square-2", puzzles: [square1, square2] },

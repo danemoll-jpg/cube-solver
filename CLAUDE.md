@@ -95,6 +95,9 @@
   Layout.px = bigger picture for many stickers; `CHECK_SECS=150 npm run scan:check …` (slow lock-on).
   Square-1 (v5.9, `src/read/sq1Scan.ts`): cube shape only, 6 photos (top, 4 sides, bottom), hold
   fitted (4 ways) by the middle layer's fixed left half; `src/read/scanSq.test.ts`. Square-2 deferred.
+- Skewb (v6.4, `src/data/skewb.ts`, sim `src/cube/skewb.ts`, pictures `drawS.ts`): corner letters as cubing.js: F UL UR U = top front
+  right, front left, back right, back left; D L R B the same underneath; y = whole skewb. Yellow top, setup "z2".
+  Beginner method is a guess; every position of every step has a card (`src/data/skewb.test.ts`).
 - **Hold instructions (v6.3):** any words about places (left, right, front, back, facing) in a case's `label`/`hint`
   must have a check in `src/data/holds.test.ts` (phrase → predicate on the simulator), or `npm test` fails. After a scan
   `src/read/lineup.ts` works out the turn of the top before (and after) the moves; stored in `Found.turns`/`pics`,

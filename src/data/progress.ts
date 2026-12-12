@@ -31,6 +31,7 @@ const TABLE: Record<string, Record<string, Done>> = {
   },
   pyraminx: { tips: "none", middles: "tips", bottom: "middles", last: "bottom" }, // tips go with their middles, so they stay done
   square1: SQ, square2: SQ,
+  skewb: { layer: "none", twist: "layer", top: "corners", sides: "yellow" },
 };
 
 /** Bigger megaminxes: each step's done pieces = every kind of piece the steps before it showed. */

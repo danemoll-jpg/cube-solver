@@ -9,6 +9,9 @@ export function chunkLine(alg: string): string {
   return splitAlg(alg).map((c) => (c.name ? c.name + (c.times > 1 ? ` ×${c.times}` : "") : c.moves.join(" "))).join(" · ");
 }
 
+/** Turning the whole puzzle in between (y: the front goes to your left, like U). */
+const WHOLE: Record<string, string> = { y: "Whole puzzle, a quarter to the left", "y'": "Whole puzzle, a quarter to the right", y2: "Whole puzzle, half way round" };
+
 /** The chunk boxes; `done` = moves already done (smart cube), highlights the chunk the next move is in. */
 export function chunksHtml(alg: string, done: number | null = null): string {
   const chunks = splitAlg(alg);
@@ -18,7 +21,7 @@ export function chunksHtml(alg: string, done: number | null = null): string {
     const len = c.moves.length * c.times;
     const state = done === null ? "" : done >= k + len ? "done" : at?.chunk === c ? "now" : "";
     k += len;
-    const name = c.name ? `<b>${esc(c.name)}${c.times > 1 ? ` ×${c.times}` : ""}</b>` : `<b class="plain">${c.moves.length === 1 ? "then" : c.moves.length <= 3 ? "setup" : "moves"}</b>`;
+    const name = c.name ? `<b>${esc(c.name)}${c.times > 1 ? ` ×${c.times}` : ""}</b>` : `<b class="plain">${WHOLE[c.moves.join(" ")] ? WHOLE[c.moves.join(" ")] : c.moves.length === 1 ? "then" : c.moves.length <= 3 ? "setup" : "moves"}</b>`;
     return `<span class="chunk ${state}">${name}<small>${esc(c.moves.join(" "))}</small></span>`;
   });
   return boxes.join("");

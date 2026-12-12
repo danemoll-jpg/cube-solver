@@ -4,8 +4,9 @@ import type { MaskN } from "../cube/drawN";
 import type { MaskP } from "../cube/drawP";
 import type { MaskM } from "../cube/drawM";
 import type { MaskSq1 } from "../cube/drawSq1";
+import type { MaskS } from "../cube/drawS";
 /** Which stickers a picture colours (3x3/2x2 masks, or big-cube masks). */
-export type Mask = Mask3 | MaskN | MaskP | MaskM | MaskSq1;
+export type Mask = Mask3 | MaskN | MaskP | MaskM | MaskSq1 | MaskS;
 
 /** How a picture is drawn: looking down at the top, looking at the bottom (cube turned over), or 3D from above. */
 export type View = "ll" | "bottom" | "iso";
@@ -62,14 +63,16 @@ export interface Puzzle {
   id: string;
   name: string;
   /** cubing.js puzzle id for animations. */
-  twisty: "3x3x3" | "2x2x2" | "4x4x4" | "5x5x5" | "6x6x6" | "7x7x7" | "pyraminx" | "megaminx" | "gigaminx" | "teraminx" | "masterkilominx" | "elitekilominx" | "square1" | "square2";
+  twisty: "3x3x3" | "2x2x2" | "4x4x4" | "5x5x5" | "6x6x6" | "7x7x7" | "pyraminx" | "megaminx" | "gigaminx" | "teraminx" | "masterkilominx" | "elitekilominx" | "square1" | "square2" | "skewb";
   /** Cube unless said (the pyraminx is drawn and simulated differently). */
-  shape?: "cube" | "pyraminx" | "megaminx" | "square1" | "square2";
+  shape?: "cube" | "pyraminx" | "megaminx" | "square1" | "square2" | "skewb";
   size: 2 | 3 | 4 | 5 | 6 | 7;
   method: string;
   stages: Stage[];
   /** Shown after the last stage. */
   finish: string;
+  /** What the move letters mean, shown on each card (puzzles with letters of their own). */
+  letters?: string;
   /** Whether this puzzle has a 2-look option for its last layer. */
   hasTwoLook: boolean;
 }

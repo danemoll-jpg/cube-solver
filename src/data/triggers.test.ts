@@ -5,6 +5,7 @@ import { cube2 } from "./cube2";
 import { cube3 } from "./cube3";
 import { chunkAt, chunkMoves, splitAlg, TRIGGERS } from "./triggers";
 import { parseAlg } from "../cube/sim";
+import { parseAlgS } from "../cube/skewb";
 import { chunkLine, nowText } from "../ui/chunks";
 
 const allAlgs = [cube3, cube2].flatMap((p) => p.stages.flatMap((s) => (s.cases ?? []).flatMap((c) => c.algs.map((a) => ({ id: `${p.id}/${c.id}`, a })))));
@@ -13,7 +14,7 @@ const toks = (a: string) => a.replace(/[()[\]]/g, " ").trim().split(/\s+/).filte
 describe("trigger names", () => {
   it("every trigger is real notation", () => {
     // (big-cube chunks are read by the big-cube simulator)
-    for (const t of TRIGGERS) expect(() => (/\d[RLUDFB]/.test(t.moves) ? parseAlgN(t.moves, 4) : parseAlg(t.moves)), t.name).not.toThrow();
+    for (const t of TRIGGERS) expect(() => (/\d[RLUDFB]/.test(t.moves) ? parseAlgN(t.moves, 4) : /UR|UL/.test(t.moves) ? parseAlgS(t.moves) : parseAlg(t.moves)), t.name).not.toThrow();
   });
 
   it(`every alg (${allAlgs.length}) splits back into exactly its moves`, () => {
