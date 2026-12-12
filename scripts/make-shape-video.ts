@@ -10,6 +10,9 @@ import { pyraminx5 } from "../src/data/pyraN";
 import { applyAlgM, caseStateM } from "../src/cube/minx";
 import { cellsPerSide, findStepMega, findStepMinxN, layoutM, SLOT_IDS, truthM } from "../src/read/minxScan";
 import { findPuzzle } from "../src/data";
+import { applyAlgS, caseStateS } from "../src/cube/skewb";
+import { LAYOUT_K, readSkewb, SLOTS_K, truthK } from "../src/read/skewbScan";
+import { skewbDef } from "../src/ui/scanDefs";
 import { caseStateSq1 } from "../src/cube/sq1";
 import { cellCountSq, findStepSq1, firstIndexSq, layoutSq, SLOTS_SQ, truthSq } from "../src/read/sq1Scan";
 import { renderShape as tidy } from "../src/read/synthshape";
@@ -47,6 +50,12 @@ if (pid === "megaminx") {
   expected = f.kind === "stage" ? `/${pid}/${f.stage}` : `/${pid}/found`;
   const P: Record<string, RGB> = { Y: [238, 205, 12], W: [238, 238, 232], G: [55, 165, 60], B: [35, 95, 150], O: [255, 112, 25], R: [228, 52, 38] };
   sides = SLOTS_SQ.map((sl) => renderShape(layoutSq(sl), t.slice(firstIndexSq(sl), firstIndexSq(sl) + cellCountSq(sl)).map((c) => P[c]), R, { scene }));
+} else if (pid === "skewb") {
+  // two of the yellow corners step, held lying on its side
+  const st = applyAlgS(caseStateS("UR' F UR F' y UR' F UR F' y'"), "x y"), t = truthK(st);
+  const P: Record<string, RGB> = { Y: [238, 205, 12], W: [238, 238, 232], G: [55, 165, 60], B: [35, 95, 150], O: [255, 112, 25], R: [228, 52, 38] };
+  expected = skewbDef(findPuzzle("skewb")!).step({ ...readSkewb(Object.fromEntries(SLOTS_K.map((sl, n) => [sl, { samples: t.slice(n * 5, n * 5 + 5).map((c) => P[c]) }]))) }, {}, {}).route;
+  sides = SLOTS_K.map((_, n) => renderShape(LAYOUT_K, t.slice(n * 5, n * 5 + 5).map((c) => P[c]), R, { scene }));
 } else if (/minx$/.test(pid) && !pid.startsWith("pyra")) {
   // the bigger ones: the first case of the second step, turned over with the second lower side in front
   const pz = findPuzzle(pid)!, m = caseStateM(pz.stages[1].cases![0].algs[0], pz.twisty), t = truthM(pz.twisty, m, 1), C = cellsPerSide(pz.twisty);

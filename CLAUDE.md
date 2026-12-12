@@ -98,6 +98,8 @@
 - Skewb (v6.4, `src/data/skewb.ts`, sim `src/cube/skewb.ts`, pictures `drawS.ts`): corner letters as cubing.js: F UL UR U = top front
   right, front left, back right, back left; D L R B the same underneath; y = whole skewb. Yellow top, setup "z2".
   Beginner method is a guess; every position of every step has a card (`src/data/skewb.test.ts`).
+  Photo scan (v6.5, `src/read/skewbScan.ts`, `scanK.test.ts`): 5 photos, held any way, `possible()` = real positions only,
+  goes straight to the card; its colour step `sixColours` is shared with the Square-1. Video: `make-shape-video.ts … skewb`.
 - **Hold instructions (v6.3):** any words about places (left, right, front, back, facing) in a case's `label`/`hint`
   must have a check in `src/data/holds.test.ts` (phrase → predicate on the simulator), or `npm test` fails. After a scan
   `src/read/lineup.ts` works out the turn of the top before (and after) the moves; stored in `Found.turns`/`pics`,

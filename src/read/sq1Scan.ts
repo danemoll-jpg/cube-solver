@@ -108,20 +108,8 @@ function midColour(half: Half, face: number, mid: 0 | 1): ColSq {
   return (face === 90) === (mid === 0) ? "R" : "O";
 }
 
-// ---------- reading ----------
-export interface ReadingSq {
-  shown: ColSq[]; doubtful: number[]; conflicts: number[];
-  problem: null | "check" | "unreadable"; rescan: SlotSq[];
-  state: Sq1; hold: number; margin: number;
-}
-
-export function readSq1(scans: ScansSq, fixed: Record<number, ColSq> = {}): ReadingSq {
-  if (SLOTS_SQ.some((s) => !scans[s])) throw new Error("need all six photos");
-  const samples: RGB[] = [], uneven: boolean[] = [], sideMax: number[] = [], obs: Obs[] = [];
-  for (const s of SLOTS_SQ) {
-    const sc = scans[s]!, mx = Math.max(...sc.samples.map((c) => Math.max(...c)));
-    CELLS[s].forEach((c, k) => { samples.push(sc.samples[k]); uneven.push(!!sc.uneven?.[k]); sideMax.push(mx); obs.push(c.obs); });
-  }
+/** How sure each sticker is of each of the six colours (also the Skewb's, skewbScan.ts). The references come from the clear stickers of this very puzzle. */
+export function sixColours(samples: RGB[], uneven: boolean[], sideMax: number[], fixed: Record<number, ColSq>) {
   const look = samples.map((c, i) => (uneven[i] ? null : seenCentre(c, sideMax[i])));
   const refs: Partial<Record<Face, RGB>> = {};
   for (const [seen, f] of [["yellow", "U"], ["green", "F"], ["blue", "B"], ["white", "D"]] as const) { const got = samples.filter((_, i) => look[i] === seen); if (got.length >= 2) refs[f] = median(got); }
@@ -142,6 +130,24 @@ export function readSq1(scans: ScansSq, fixed: Record<number, ColSq> = {}): Read
   const lp = (i: number, c: ColSq) => Math.log(Math.max(1e-6, probs[i][c]));
   const argmax = (q: Record<ColSq, number>) => COLS_SQ.reduce((a, b) => (q[b] > q[a] ? b : a));
   const clear = probs.map((q, i) => !!fixed[i] || (kinds[i] !== "bad" && q[argmax(q)] >= CLEAR_P));
+  return { probs, clear, lp, argmax };
+}
+
+// ---------- reading ----------
+export interface ReadingSq {
+  shown: ColSq[]; doubtful: number[]; conflicts: number[];
+  problem: null | "check" | "unreadable"; rescan: SlotSq[];
+  state: Sq1; hold: number; margin: number;
+}
+
+export function readSq1(scans: ScansSq, fixed: Record<number, ColSq> = {}): ReadingSq {
+  if (SLOTS_SQ.some((s) => !scans[s])) throw new Error("need all six photos");
+  const samples: RGB[] = [], uneven: boolean[] = [], sideMax: number[] = [], obs: Obs[] = [];
+  for (const s of SLOTS_SQ) {
+    const sc = scans[s]!, mx = Math.max(...sc.samples.map((c) => Math.max(...c)));
+    CELLS[s].forEach((c, k) => { samples.push(sc.samples[k]); uneven.push(!!sc.uneven?.[k]); sideMax.push(mx); obs.push(c.obs); });
+  }
+  const { probs, clear, lp, argmax } = sixColours(samples, uneven, sideMax, fixed);
 
   const tried: { total: number; state: string; r: ReadingSq }[] = [];
   HOLDS.forEach((h, hi) => {

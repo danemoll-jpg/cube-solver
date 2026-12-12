@@ -10,6 +10,7 @@ import { findGrid, isUneven, type Grid } from "./grid";
 import { layoutM } from "./minxScan";
 import { faceletsP, layoutP, readPyra, SLOTSP, truthP, type ScansP } from "./pyraScan";
 import { judge2 } from "./scan2";
+import { LAYOUT_K } from "./skewbScan";
 import { findShape, isUnevenS, judgeShape, type Layout, type Place } from "./shapes";
 import { layoutSq } from "./sq1Scan";
 import { rng } from "./synthface";
@@ -40,7 +41,7 @@ const KINDS: [string, (i: number) => Layout, number, number, number][] = [
   ["pyraminx", (i) => layoutP(SLOTSP[i % 4], 3), 0, 19.5, 16], ["5-layer pyraminx", (i) => layoutP(SLOTSP[i % 4], 5), 0, 19.5, 12],
   ["2x2", () => squareLayout(2), 2, 0, 12], ["3x3", () => squareLayout(3), 3, 0, 12], ["4x4", () => squareLayout(4), 4, 0, 10], ["5x5", () => squareLayout(5), 5, 0, 8],
   ["6x6", () => squareLayout(6), 6, 0, 5], ["7x7", () => squareLayout(7), 7, 0, 5],
-  ["megaminx", () => layoutM("megaminx", "s1"), 0, 26.5, 8], ["gigaminx", () => layoutM("gigaminx", "s1"), 0, 26.5, 4], ["square-1 top", () => layoutSq("top"), 0, 0, 8], ["square-1 side", () => layoutSq("front"), 0, 0, 8],
+  ["megaminx", () => layoutM("megaminx", "s1"), 0, 26.5, 8], ["gigaminx", () => layoutM("gigaminx", "s1"), 0, 26.5, 4], ["square-1 top", () => layoutSq("top"), 0, 0, 8], ["square-1 side", () => layoutSq("front"), 0, 0, 8], ["skewb", () => LAYOUT_K, 0, 0, 12],
 ];
 describe("auto-photo, held in a hand", () => {
   for (const [name, side, n, slope, count] of KINDS)

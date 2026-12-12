@@ -4,6 +4,12 @@ import { PCOLOURS } from "../cube/drawP";
 import type { Side } from "../cube/pyra";
 import { findStepP3, findStepPN, layoutP, readPyra, SLOTSP, type ScansP } from "../read/pyraScan";
 import type { Puzzle } from "../data/types";
+import { COLOURS } from "../cube/draw";
+import { isoSvgS } from "../cube/drawS";
+import { faceOf, type State } from "../cube/sim";
+import { applyAlgS } from "../cube/skewb";
+import { skewb } from "../data/skewb";
+import { findStepK, LAYOUT_K, readSkewb, SLOTS_K, type FoundK, type ReadingK, type ScansK, type SlotK } from "../read/skewbScan";
 import type { ScanDef } from "./scanflowX";
 import { findStepSq1, firstIndexSq, layoutSq, readSq1, SLOTS_SQ, type ColSq, type ReadingSq, type ScansSq, type SlotSq } from "../read/sq1Scan";
 import { cellsPerSide, findStepMega, findStepMinxN, layoutM, readMinx, SLOT_IDS, type ReadingM, type ScansM } from "../read/minxScan";
@@ -133,5 +139,43 @@ export function sq1Def(p: Puzzle): ScanDef {
       if (f.kind === "solved") return { route: `/${pid}/found`, text: "Your square-1 is <b>solved</b> 🎉" };
       return { route: `/${pid}/${f.stage}`, text: SQ_TEXT[f.stage] ?? "" };
     },
+  };
+}
+
+// ---------- Skewb (v6.5) ----------
+const SKEWB_ASK: Record<string, string> = {
+  top: "Hold it any way you like. Look down on the top, straight on, with a side facing you at the <b>bottom</b> of the picture.",
+  front: "Now show me the <b>side facing you</b>, straight on, top still up.",
+  right: "Turn the whole skewb <b>a quarter turn to the left</b> (top still up). Show me the side facing you.",
+  back: "A quarter to the left again. The side facing you.",
+  left: "A quarter to the left once more. The last side.",
+};
+const WORD_K: Record<string, string> = { U: "yellow", D: "white", F: "green", B: "blue", R: "orange", L: "red" };
+/** What to say about a step, with the skewb drawn the way to hold it. */
+export function skewbNote(f: FoundK, s: State): { route: string; text: string; extra?: string } {
+  const held = applyAlgS(s, f.hold), extra = isoSvgS(held, "full", "top", 110);
+  const colour = (pos: string, n: string) => WORD_K[faceOf(held.find((k) => k.pos.join() === pos && k.n.join() === n)!.homeN)];
+  const other = " <small>The pictures below may show other colours: match the pattern.</small>";
+  if (f.kind === "solved") return { route: "/skewb/found", text: "Your skewb is <b>solved</b> 🎉", extra };
+  const white = `Hold it with the <b>white middle underneath</b>, turned like this picture.`;
+  if (f.kind === "stuck") return { route: "/skewb/found", text: `${white} The white corner at the bottom front right is in the wrong place. Turn the half round the <b>top front right corner</b> once clockwise (F): that lifts it to the top. Then show me the skewb again.`, extra };
+  const route = `/skewb/${f.stage}/c/${f.caseId}`;
+  if (f.stage === "layer") {
+    const goes = applyAlgS(held, skewb.stages[0].cases!.find((c) => c.id === f.caseId)!.algs[0]).filter((k) => k.pos.join() === "1,-1,1" && k.homeN[1] !== -1).map((k) => WORD_K[faceOf(k.homeN)]);
+    return { route, text: `From your scan: ${f.done ? `${f.done} of 4 white corners are in.` : "start with the first white corner."} ${white} These moves put the <b>white–${goes.join("–")}</b> corner in at the bottom front right.${other}`, extra };
+  }
+  const done = { twist: "the white side is done ✓", top: "all the corners are done ✓", sides: "only the middles round the sides are left" }[f.stage];
+  return { route, text: `From your scan: ${done}. Hold it with the <b>white side underneath</b> and the side whose bottom corners are <b>${colour("1,-1,1", "0,0,1")}</b> facing you (like this), then do the moves below.${other}`, extra };
+}
+export function skewbDef(p: Puzzle): ScanDef {
+  return {
+    pid: p.id, noun: "skewb", slots: [...SLOTS_K],
+    slotName: { top: "Top", front: "Front side", right: "Right side", back: "Back side", left: "Left side" },
+    layout: () => LAYOUT_K,
+    index: (slot, k) => SLOTS_K.indexOf(slot as SlotK) * 5 + k,
+    ask: (slot, redo) => (redo ? `Hold it the same way as before for this side. ${SKEWB_ASK[slot]}` : SKEWB_ASK[slot]),
+    read: (scans, fixed) => readSkewb(scans as ScansK, fixed as Record<number, ColSq>),
+    palette: { Y: COLOURS.U, W: COLOURS.D, R: COLOURS.L, O: COLOURS.R, B: COLOURS.B, G: COLOURS.F },
+    step: (r) => { const s = (r as ReadingK).state; return skewbNote(findStepK(s), s); },
   };
 }
