@@ -95,6 +95,10 @@
   Layout.px = bigger picture for many stickers; `CHECK_SECS=150 npm run scan:check …` (slow lock-on).
   Square-1 (v5.9, `src/read/sq1Scan.ts`): cube shape only, 6 photos (top, 4 sides, bottom), hold
   fitted (4 ways) by the middle layer's fixed left half; `src/read/scanSq.test.ts`. Square-2 deferred.
+- Square-1 "Get it into a cube" = shape map (v6.0): `src/cube/sq1shapes.ts` (all 170 shape pairs,
+  shortest slices to a cube, from the shape alone), screens `src/ui/sq1map.ts` (corners on top → top
+  layer → pairs coloured by distance → line up with the red cut, slice, next); arrows checked in
+  `src/cube/sq1shapes.test.ts`.
 - Smart cube (3x3, `src/smart/`, `src/ui/smart.ts`, Round 3): the cube's
   54-letter string is white-top/red-right; `facelets.ts` turns it into the
   app's cube (z2: white↔yellow, red↔orange). Moves are followed and the step

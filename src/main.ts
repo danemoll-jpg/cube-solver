@@ -13,6 +13,7 @@ import * as smart from "./ui/smart";
 import * as flow2 from "./ui/scanflow2";
 import * as flowX from "./ui/scanflowX";
 import { minxDef, pyraDef, sq1Def } from "./ui/scanDefs";
+import { screenSq1Map } from "./ui/sq1map";
 import { chunkLine, chunksHtml } from "./ui/chunks";
 import { casePic, minx, progressSvgs, solvedPic, sq1, stagePic } from "./pics";
 const foundNote = flow.foundNote;
@@ -37,7 +38,7 @@ const SHAPED: Record<string, () => flowX.ScanDef> = {
 
 registerSW({ immediate: true });
 /** Shown on the home screen; bump it with every build Dan should check. */
-const VERSION = "5.9";
+const VERSION = "6.0";
 
 const app = document.getElementById("app")!;
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
@@ -111,7 +112,7 @@ function home() {
   ).join("");
   const later = LATER.map((l) => `<div class="tile off" aria-disabled="true">${laterIcon(l.icon)}<span>${esc(l.name)}</span><small>later</small></div>`).join("");
   return `${header("Where was I?")}
-    <main><p class="lead">Which kind of puzzle are you solving?</p><div class="tiles">${groups}${later}</div><p class="version">Version ${VERSION} — photo scan for the Square-1</p></main>`;
+    <main><p class="lead">Which kind of puzzle are you solving?</p><div class="tiles">${groups}${later}</div><p class="version">Version ${VERSION} — Square-1 shape map</p></main>`;
 }
 
 function groupScreen(id: string) {
@@ -286,6 +287,7 @@ function render() {
   else if (p.id === "3x3" && sid === "smart") html = smart.screen(header);
   else if (p.id === "3x3" && sid === "check") html = flow.checkScreen(header);
   else if (p.id === "3x3" && sid === "found") html = flow.foundScreen(header);
+  else if (p.id === "square1" && sid === "shape") html = screenSq1Map(header, p.id, kind, id, listRoute(p));
   else if (!st) html = whereAmI(p);
   else if (kind === "g") {
     const g = groupsFor(st)?.find((x) => x.id === id);
