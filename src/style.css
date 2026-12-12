@@ -182,3 +182,4 @@ main.smart .btn.big { margin: 10px 0; }
 ol.steps { padding-left: 22px; line-height: 1.5; }
 .shape-chain { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
 p.small { font-size: 14px; color: var(--muted); }
+.check-line { text-align: center; font-size: 15px; margin: 4px 0 10px; }

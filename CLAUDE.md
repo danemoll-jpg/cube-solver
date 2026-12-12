@@ -98,7 +98,8 @@
 - Square-1 "Get it into a cube" = shape map (v6.0): `src/cube/sq1shapes.ts` (all 170 shape pairs,
   shortest slices to a cube, from the shape alone), screens `src/ui/sq1map.ts` (corners on top → top
   layer → pairs coloured by distance → line up with the red cut, slice, next); arrows checked in
-  `src/cube/sq1shapes.test.ts`.
+  `src/cube/sq1shapes.test.ts` (also against cubing.js). v6.1: bottom drawn tipped backwards (top away, right
+  stays right), flipping half shaded, clicks + animation (`setupAlg`, player `setup` = start position).
 - Smart cube (3x3, `src/smart/`, `src/ui/smart.ts`, Round 3): the cube's
   54-letter string is white-top/red-right; `facelets.ts` turns it into the
   app's cube (z2: white↔yellow, red↔orange). Moves are followed and the step

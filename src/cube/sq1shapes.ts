@@ -30,6 +30,7 @@ export function canon(s: Layer): { s: Layer; by: number } {
 }
 export const keyOf = (top: Layer, bottom: Layer) => `${canon(top).s}/${canon(bottom).s}`;
 const canSlash = (t: Layer, b: Layer) => t[11] !== "a" && t[5] !== "a" && b[11] !== "a" && b[5] !== "a";
+export function slashShape(t: Layer, b: Layer): [Layer, Layer] { return slash(t, b); }
 function slash(t: Layer, b: Layer): [Layer, Layer] {
   return [t.slice(0, 6) + b.slice(0, 6), t.slice(6, 12) + b.slice(6, 12)];
 }
@@ -92,4 +93,26 @@ export function mirrorKey(k: string): string {
 export function layerWords(s: Layer): string {
   const c = (s.match(/a/g) ?? []).length;
   return c === 6 ? "6 corners (star)" : `${c} corner${c === 1 ? "" : "s"}, ${12 - 2 * c} edge${12 - 2 * c === 1 ? "" : "s"}`;
+}
+
+const signed = (a: number) => { const n = ((a % 12) + 12) % 12; return n > 6 ? n - 12 : n; };
+/** Real moves from this shape (as drawn, top and bottom in their first spelling) all the way to a cube. */
+export function pathAlg(m: Map<string, ShapeNode>, n: ShapeNode): string {
+  const out: string[] = [];
+  let t = n.top, b = n.bottom, x = n;
+  while (x.dist) {
+    const [a, c] = x.turn!;
+    [t, b] = slash(...turnShape(t, b, a, c));
+    const ct = canon(t), cb = canon(b);
+    out.push(`(${a},${c}) /`);
+    if (ct.by || cb.by) out.push(`(${signed(ct.by)},${signed(cb.by)})`);
+    t = ct.s; b = cb.s; x = m.get(x.next!)!;
+  }
+  return out.join(" ");
+}
+/** Moves from a solved puzzle that make this shape exactly as drawn (for the animation). */
+export function setupAlg(m: Map<string, ShapeNode>, n: ShapeNode): string {
+  const inv = pathAlg(m, n).split(/\s+(?=[(/])/).reverse().map((mv) => mv.replace(/\((-?\d+),(-?\d+)\)/g, (_, a, c) => `(${signed(-a)},${signed(-c)})`)).join(" ");
+  const k = canon(SOLVED_BOTTOM).by; // solved bottom → its first spelling
+  return `(0,${signed(k)}) ${inv}`.replace(/\(0,0\)\s*/g, "").trim();
 }

@@ -38,7 +38,7 @@ const SHAPED: Record<string, () => flowX.ScanDef> = {
 
 registerSW({ immediate: true });
 /** Shown on the home screen; bump it with every build Dan should check. */
-const VERSION = "6.0";
+const VERSION = "6.1";
 
 const app = document.getElementById("app")!;
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
@@ -112,7 +112,7 @@ function home() {
   ).join("");
   const later = LATER.map((l) => `<div class="tile off" aria-disabled="true">${laterIcon(l.icon)}<span>${esc(l.name)}</span><small>later</small></div>`).join("");
   return `${header("Where was I?")}
-    <main><p class="lead">Which kind of puzzle are you solving?</p><div class="tiles">${groups}${later}</div><p class="version">Version ${VERSION} — Square-1 shape map</p></main>`;
+    <main><p class="lead">Which kind of puzzle are you solving?</p><div class="tiles">${groups}${later}</div><p class="version">Version ${VERSION} — Square-1 shape map, clearer</p></main>`;
 }
 
 function groupScreen(id: string) {
@@ -310,7 +310,7 @@ function render() {
   const tw = p?.twisty;
   if (holder && p && tw && tw === "square2") holder.innerHTML = `<p class="loading">No animation for the Square-2 (the animation library can't show it): follow the moves above, one at a time.</p>`;
   else if (holder && p && tw && tw !== "square2") {
-    mountPlayer(holder, tw, holder.dataset.alg!, p.size).then((h) => (playerHandle = h)).catch((e) => {
+    mountPlayer(holder, tw, holder.dataset.alg!, p.size, holder.dataset.setup).then((h) => (playerHandle = h)).catch((e) => {
       holder.innerHTML = `<p class="loading">Animation couldn't load (${esc(String(e))}).</p>`;
     });
   }

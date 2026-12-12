@@ -38,3 +38,26 @@ describe("square-1 shape map", () => {
     for (const c of [2, 3, 4, 5, 6]) expect(screenSq1Map(h, "square1", "top", String(c))).toContain("shape-tile");
   });
 });
+
+describe("square-1 shape map against cubing.js itself", () => {
+  it("every shape's animation start and every arrow agree with cubing.js's Square-1", async () => {
+    const { puzzles } = await import("cubing/puzzles");
+    const { setupAlg } = await import("./sq1shapes");
+    const kp = await puzzles.square1.kpuzzle();
+    const s0 = [0, 1, 16, 2, 3, 17, 4, 5, 18, 6, 7, 19, 20, 8, 9, 21, 10, 11, 22, 12, 13, 23, 14, 15]; // solved, as our simulator
+    const shape = (alg: string) => kp.defaultPattern().applyAlg(alg).patternData.WEDGES.pieces.map((p: number) => s0[p]).map((c: number) => (c >= 16 ? "e" : c % 2 ? "b" : "a")).join("");
+    const m = shapeMap();
+    for (const n of m.values()) {
+      const setup = setupAlg(m, n);
+      expect(shape(setup || "(0,0)"), n.key).toBe(n.top + n.bottom); // exactly as drawn
+      if (!n.dist) continue;
+      const after = shape(`${setup} (${n.turn![0]},${n.turn![1]}) /`);
+      expect(keyOf(after.slice(0, 12), after.slice(12)), n.key).toBe(n.next);
+    }
+  });
+  it("Dan's case (2026-12-12): square top, 4 corners in a row below → 5 corners and 3 corners", () => {
+    const n = shapeMap().get(keyOf("abeabeabeabe", "ababababeeee"))!;
+    const [t, b] = n.next!.split("/");
+    expect([t.split("a").length - 1, b.split("a").length - 1]).toEqual([5, 3]);
+  });
+});
