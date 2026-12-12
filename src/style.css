@@ -191,3 +191,8 @@ p.small { font-size: 14px; color: var(--muted); }
 .got.go { animation: got 1.1s ease-out; }
 @keyframes got { 0%, 75% { opacity: 1; } 100% { opacity: 0; } }
 .auto-note { margin: 0; font-size: 16px; font-weight: 600; }
+
+/* ---- v6.3: which way to turn the top first ---- */
+.found.turns { flex-direction: column; align-items: stretch; gap: 8px; }
+.turn-row { display: flex; gap: 14px; align-items: center; justify-content: center; font-size: 26px; }
+.found.turns .first { text-align: center; font-size: 17px; }

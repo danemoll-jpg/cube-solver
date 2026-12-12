@@ -10,7 +10,7 @@ import { canBluetooth, connectGan, FakeCube, type CubeLink, type LinkEvents } fr
 import * as store from "../store";
 import { chunksHtml, nowText } from "./chunks";
 import { liveHtml, type LiveView } from "./live";
-import { noteFor } from "./scanflow";
+import { foundNote, noteFor, playFor } from "./scanflow";
 import { sendReport } from "./send";
 
 type Header = (title: string, back?: string, route?: string) => string;
@@ -72,7 +72,9 @@ const isFake = () => new URLSearchParams(location.search).has("fakecube");
 export const available = () => canBluetooth() || isFake();
 export const active = () => status !== "off";
 
-export function init(render: () => void, version = "") { rerender = render; appVersion = version; }
+/** replay: the card's animation needs other moves now (the first turn of the top changed) */
+export function init(render: () => void, version = "", replay: (alg: string) => void = () => undefined) { rerender = render; appVersion = version; onReplay = replay; }
+let onReplay: (alg: string) => void = () => undefined;
 
 // ---------- connecting ----------
 /** Tapped "Connect": must run straight from the tap (the browser's cube list needs it). */
@@ -292,7 +294,10 @@ function settle() {
   if (here !== r.route) return refreshBar(); // Dan is looking at something else; the step hasn't changed
   if (here === "/3x3/found") return rerender();
   const note = document.querySelector("main .found:not(.big)");
-  if (note) note.outerHTML = `<div class="found">${store.getFound()?.extra ?? ""}<p>${store.getFound()?.text ?? ""}</p></div>`;
+  const shown = document.getElementById("chunks")?.dataset.alg;
+  if (note) note.outerHTML = foundNote(here, shown);
+  const player = document.getElementById("player"), play = shown ? playFor(here, shown) : "";
+  if (player && play && player.dataset.alg !== play) { player.dataset.alg = play; onReplay(play); }
   showChunks();
   refreshBar();
 }

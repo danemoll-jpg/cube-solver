@@ -14,6 +14,9 @@ import type { AlgCase, Puzzle, Stage } from "./types";
 const flip = (k: number) => `${k}R2 B2 U2 ${k}L U2 ${k}R' U2 ${k}R U2 F2 ${k}R F2 ${k}L' B2 ${k}R2`;
 /** Swaps the front-top and back-top edges at depth k (even cubes): pure, checked on 4x4 (k=2) and 6x6 (k=3). */
 const swap = (k: number) => `${k}R2 U2 ${k}R2 ${k}Uw2 ${k}R2 ${k}Uw2 U2`;
+/** The 6x6: both pairs of halves at once, so the whole (paired) edge flips / the whole edges swap. Checked in big.test.ts. */
+const FLIP6 = "2R2 3R2 B2 U2 2L 3L U2 2R' 3R' U2 2R 3R U2 F2 2R 3R F2 2L' 3L' B2 2R2 3R2";
+const SWAP6 = "2R2 3R2 U2 2R2 3R2 3Uw2 2R2 3R2 3Uw2 U2";
 /** Back and right edges swapped: PLL parity, then a U-perm turns it into front↔right. Checked in big.test.ts. */
 const swapNext = (k: number) => `${swap(k)} U R U' R U R U R U' R' U' R2 U'`;
 
@@ -28,15 +31,16 @@ function centres(): Stage {
     modes: ["full"],
     caseView: "iso",
     caseMask: "centres",
-    ask: "Hold the side you're building at the front. Find a bar of its colour on top: which picture is it like?",
+    ask: "Hold the side you're building at the front, its gap in the right-hand column. Find a bar of its colour on top: which picture is it like?",
     cases: [
-      { id: "bar-top", label: "Middles · Bar from the top", hint: "A bar of the front middle's colour lies on top, right above the gap: drop it in.", algs: ["Rw U Rw'"] },
-      { id: "bar-back", label: "Middles · Bar from the far side", hint: "The bar lies on the far side of the top: bring it over and drop it in.", algs: ["Rw U2 Rw'"] },
-      { id: "bar-flip", label: "Middles · Bar the wrong way", hint: "The bar on top points the wrong way: turn the top first, then drop it in.", algs: ["Rw U' Rw'"] },
+      { id: "bar-left", label: "Middles · Bar on the left", hint: "The gap is the front's right-hand column. The bar on top is the left-hand column, pointing away from you: do the moves.", algs: ["Rw U2 Rw'"] },
+      { id: "bar-back", label: "Middles · Bar at the back", hint: "The gap is the front's right-hand column. The bar on top lies across the back: the moves turn it, then drop it in.", algs: ["U' Rw U2 Rw'"] },
+      { id: "bar-front", label: "Middles · Bar at the front", hint: "The gap is the front's right-hand column. The bar on top lies across the front: the moves turn it, then drop it in.", algs: ["U Rw U2 Rw'"] },
+      { id: "bar-right", label: "Middles · Bar on the right", hint: "The gap is the front's right-hand column. The bar on top is the right-hand column: the moves turn it, then drop it in.", algs: ["U2 Rw U2 Rw'"] },
     ],
     tips: [
       "White middle first, on the bottom; then yellow on top. Make bars of two (or three) and drop them in.",
-      "For the last four middles, tip the cube so white and yellow are on the left and right (not top and bottom): then Rw U Rw' drops a bar from the top into the front without breaking them (checked on the simulator).",
+      "For the last four middles, tip the cube so white and yellow are on the left and right (not top and bottom): then the bar moves (like Rw U2 Rw') bring a bar from the top into the front without breaking them (checked on the simulator).",
       "Check the colour order of the four side middles: green, orange, blue, red going round (yellow on top).",
     ],
   };
@@ -44,8 +48,8 @@ function centres(): Stage {
 
 function edges(N: number): Stage {
   const cases: AlgCase[] = [
-    { id: "slice", label: "Edges · Slice, flip, slice", hint: "Two halves of the same edge, one at the front left and one at the front right of the middle: line them up, then do the moves to pair them.", algs: ["Uw' R U' R' Uw"] },
-    { id: "flip-pair", label: "Edges · Flip a finished pair out", hint: "Bring an unfinished edge to the front right first: this swaps a finished pair into its place.", algs: ["R U R' F R' F' R"] },
+    { id: "slice", label: "Edges · Slice, flip, slice", hint: "Two halves of the same edge: one at the front left (the upper one of its edge), one at the front right (the lower one). They belong together when the left one's front colour is the right one's side colour.", algs: ["Uw' R U' R' Uw"] },
+    { id: "flip-pair", label: "Edges · Flip the front-right edge", hint: "The two halves don't fit because one is the wrong way round: hold that edge at the front right. These moves turn it over in its place.", algs: ["R U R' F R' F' R"] },
     { id: "last-two", label: "Edges · Last two edges", hint: "Only two edges left: put them at the front left and front right of the middle layer.", algs: ["Dw R F' U R' F Dw'"] },
   ];
   if (N % 2 === 1) {
@@ -95,18 +99,18 @@ function parity(N: number): Stage {
     {
       id: "oll-parity", label: "OLL parity · One edge flipped",
       hint: "Yellow top: one edge looks flipped — an odd number of yellow edges up, and no 3x3 shape matches. Hold that edge at the front.",
-      algs: N === 4 ? [flip(2), "Rw U2 x Rw U2 Rw U2 Rw' U2 Lw U2 Rw' U2 Rw U2 Rw' U2 Rw'"] : [flip(2)],
+      algs: N === 4 ? [flip(2), "Rw U2 x Rw U2 Rw U2 Rw' U2 Lw U2 Rw' U2 Rw U2 Rw' U2 Rw'"] : [N === 6 ? FLIP6 : flip(2)],
     },
   ];
-  if (N === 6) cases.push({ id: "oll-parity-inner", label: "Parity · OLL parity (inner halves)", hint: "As OLL parity, but it's the two halves next to the middle of the edge that are flipped. Hold it at the front.", algs: [flip(3)] });
-  const k = N === 4 ? 2 : 3;
+  if (N === 6) cases.push({ id: "oll-parity-outer", label: "Parity · Only the outer halves flipped", hint: "One edge's two outer halves are flipped, but the two in the middle are fine. Hold it at the front.", algs: [flip(2)] });
+  if (N === 6) cases.push({ id: "oll-parity-inner", label: "Parity · OLL parity (inner halves)", hint: "One edge's two middle halves are flipped, but the two outer ones are fine. Hold it at the front.", algs: [flip(3)] });
+  const k = 2;
   cases.push({
       id: "pll-parity", label: "PLL parity · Two edges swapped across",
       hint: "Corners done, but the front and back edges need to swap: none of the 3x3 pictures match. Hold them at the front and back. No picture matches at all? Put two wrong edges at the front and back, do this, then look again.",
-      algs: [swap(k)],
+      algs: [N === 6 ? SWAP6 : swap(k)],
   });
-  // (4x4 only: on the 6x6 the parity moves swap only the inner halves, and a
-  // U-perm would move the outer ones too.) Every way the four top edges can
+  // (4x4 only.) Every way the four top edges can
   // be wrong with the corners done, each fixed by PLL parity then a 3x3 step;
   // all checked sticker by sticker in big.test.ts. Dan's own case
   // (2026-12-11) is the criss-cross one.
@@ -114,22 +118,22 @@ function parity(N: number): Stage {
   if (N === 4) cases.push(
     {
       id: "pll-parity-next", label: "PLL parity · Two edges swapped next to each other",
-      hint: "Corners done, two edges side by side need to swap. Hold it like the picture. 1. PLL parity. 2. Then a U-perm (all in the moves below).",
+      hint: "Corners done, two edges side by side need to swap: hold them at the back and on the right. 1. PLL parity. 2. Then a U-perm (all in the moves below).",
       algs: [swapNext(k)],
     },
     {
       id: "pll-parity-cross", label: "PLL parity · Four edges criss-cross",
-      hint: "Corners done, but all four edges are wrong: two go across, two go to the side (e.g. green edge on the blue side, red edge on the green side). Hold it like the picture. 1. PLL parity. 2. Then a U-perm (all in the moves below).",
+      hint: "Corners done, but all four edges are wrong: two go across, two go to the side (e.g. green edge on the blue side, red edge on the green side). Hold it so the left side's edge is at the front, and the front side's edge is at the back. 1. PLL parity. 2. Then a U-perm (all in the moves below).",
       algs: [`${k}R2 U2 ${k}R2 ${k}Uw2 ${k}R2 ${k}Uw2 ${Ua} U2`], // (parity's last U2 and the next U2 cancel)
     },
     {
       id: "pll-parity-round", label: "PLL parity · Four edges one step round",
-      hint: "Corners done, but every edge is one side round from its place. Hold it like the picture. 1. PLL parity. 2. Then two U-perms (a Z-perm; all in the moves below).",
+      hint: "Corners done, but every edge is one side round from its place (the left side's edge is at the front). Hold it any way round. 1. PLL parity. 2. Then two U-perms (a Z-perm; all in the moves below).",
       algs: [`${swap(k)} ${Ua} U' ${Ua} U`],
     },
     {
       id: "pll-parity-round-back", label: "PLL parity · Four edges one step round (other way)",
-      hint: "As the one before, but the edges went round the other way. Hold it like the picture. 1. PLL parity. 2. Then two U-perms.",
+      hint: "As the one before, but the edges went round the other way (the right side's edge is at the front). Hold it any way round. 1. PLL parity. 2. Then two U-perms.",
       algs: [`${swap(k)} U ${Ua} U' ${Ua}`],
     },
   );
@@ -148,7 +152,6 @@ function parity(N: number): Stage {
     tips: [
       "If no picture matches: put two wrong edges at the front and back, do PLL parity, then look again (the 3x3 pictures will match then).",
       "One yellow edge flipped on top = OLL parity. Corners done but edges wrong in a way no 3x3 picture shows = PLL parity.",
-      ...(N === 6 ? ["The 6x6 can also have PLL parity on the outer halves of the edges; that one isn't in the app yet."] : []),
     ],
   };
 }
@@ -186,8 +189,8 @@ export function yau(N: 4 | 5): Puzzle {
     modes: ["full"], caseView: "bottom", caseMask: "edges",
     ask: "The pictures show the cube from below (white side up, front still at the front). Which is like yours?",
     cases: [
-      { id: `${id}-pair`, label: "Cross · Pair a white edge", hint: `The two halves of a white edge sit in the middle layer, front left and front right, lined up: these moves pair them (and keep ${n}).`, algs: [YAU_PAIR] },
-      { id: `${id}-drop`, label: "Cross · Drop it in", hint: "A finished white edge is on top at the front, right above the gap in the cross: turn the front twice.", algs: ["F2"] },
+      { id: `${id}-pair`, label: "Cross · Pair a white edge", hint: `The two halves of a white edge: one at the front left (the upper one of its edge), one at the front right (the lower one). They belong together when the left one's front colour is the right one's side colour. The moves pair them (and keep ${n}).`, algs: [YAU_PAIR] },
+      { id: `${id}-drop`, label: "Cross · Drop it in", hint: "A finished white edge is on top at the front, white facing up, right above the gap in the cross: turn the front twice.", algs: ["F2"] },
     ],
     tips: ["Keep white on the bottom. Put each white edge next to the ones already in the cross so their side colours will line up with the middles later."],
   });
@@ -199,9 +202,10 @@ export function yau(N: 4 | 5): Puzzle {
     modes: ["full"], caseView: "iso", caseMask: "centres",
     ask: "Hold it with white on the bottom and the gap in the cross at the front. Which picture is it like?",
     cases: [
-      { id: "y-bar-top", label: "Middles · Bar from the top", hint: "Tip the cube so white is on the right (the moves start with that turn, z'), drop the bar from the top into the front, tip it back.", algs: [onRight("Rw U Rw'")] },
-      { id: "y-bar-back", label: "Middles · Bar from the far side", hint: "As before, but the bar is on the far side of the top.", algs: [onRight("Rw U2 Rw'")] },
-      { id: "y-bar-flip", label: "Middles · Bar the wrong way", hint: "As before, but the bar on top points the other way.", algs: [onRight("Rw U' Rw'")] },
+      { id: "y-bar-left", label: "Middles · Bar on the left", hint: "Tip the cube so white is on the right (the moves start with that turn, z', and end by tipping it back). Then the gap is the front's right-hand column. The bar on top is the left-hand column, pointing away from you: do the moves.", algs: [onRight("Rw U2 Rw'")] },
+      { id: "y-bar-back", label: "Middles · Bar at the back", hint: "After tipping: the gap is the front's right-hand column. The bar on top lies across the back: the moves turn it, then drop it in.", algs: [onRight("R U' 2R U2 Rw'")] },
+      { id: "y-bar-front", label: "Middles · Bar at the front", hint: "After tipping: the gap is the front's right-hand column. The bar on top lies across the front: the moves turn it, then drop it in.", algs: [onRight("R U 2R U2 Rw'")] },
+      { id: "y-bar-right", label: "Middles · Bar on the right", hint: "After tipping: the gap is the front's right-hand column. The bar on top is the right-hand column: the moves turn it, then drop it in.", algs: [onRight("R U2 2R U2 Rw'")] },
     ],
     tips: ["With white on the right, Rw moves never touch the cross edges or the white and yellow middles (checked on the simulator).", "Order going round (yellow on top): green, orange, blue, red."],
   };
@@ -213,8 +217,8 @@ export function yau(N: 4 | 5): Puzzle {
     modes: ["full"], caseView: "iso", caseMask: "edges",
     ask: "Which picture is most like your cube? Tap it.",
     cases: [
-      { id: "y-slice", label: "Edges · Slice, flip, slice", hint: "Two halves of the same edge at the front left and front right of the middle layer, lined up: pair them.", algs: [YAU_PAIR] },
-      { id: "y-flip-pair", label: "Edges · Flip a finished pair out", hint: "Bring an unfinished edge to the front right first: this swaps a finished pair into its place.", algs: [YAU_FLIP] },
+      { id: "y-slice", label: "Edges · Slice, flip, slice", hint: "Two halves of the same edge: one at the front left (the upper one of its edge), one at the front right (the lower one). They belong together when the left one's front colour is the right one's side colour.", algs: [YAU_PAIR] },
+      { id: "y-flip-pair", label: "Edges · Flip the front-right edge", hint: "The two halves don't fit because one is the wrong way round: hold that edge at the front right. These moves turn it over in its place.", algs: [YAU_FLIP] },
       { id: "y-last-two", label: "Edges · Last two edges", hint: "Only two edges left: put them at the front right and back right of the middle layer.", algs: [YAU_LAST2] },
     ],
     tips: ["All these moves keep the white cross and the middles (checked).", odd ? "The middle piece of each edge decides its colours: pair the outer halves to it." : "Odd one left with its halves flipped? Carry on: it shows up as OLL parity on the yellow top."],

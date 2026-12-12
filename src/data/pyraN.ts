@@ -71,14 +71,14 @@ function centres4(): Stage {
 
 function edges4(): Stage[] {
   const inner: AlgCase[] = [
-    { id: "inner-round-a", label: "Inner edges · Three round (A)", hint: "Three middle edge pieces need to go round. Turn the whole pyraminx (and outer layers if you need to) so they sit where the picture's are; do the moves; undo those outer turns.", algs: ["3U 3L 3R' 3L 3R 3L' 3U' 3L'"] },
+    { id: "inner-round-a", label: "Inner edges · Three round (A)", hint: "Three middle edge pieces need to go round: on the front left edge, the back edge and the bottom left edge. Turn the whole pyraminx (and outer layers if you need to) so they sit where the picture's are; do the moves; undo those outer turns.", algs: ["3U 3L 3R' 3L 3R 3L' 3U' 3L'"] },
     { id: "inner-round-b", label: "Inner edges · Three round (B)", hint: "The same three pieces, the other way round.", algs: ["3L 3U 3L 3R' 3L' 3R 3L' 3U'"] },
-    { id: "inner-flip", label: "Inner edges · Two flipped", hint: "Two middle edge pieces are in place but flipped. Hold them where the picture's are.", algs: [FLIP4] },
+    { id: "inner-flip", label: "Inner edges · Two flipped", hint: "Two middle edge pieces are in place but flipped. Hold them on the bottom front edge and the bottom right edge.", algs: [FLIP4] },
   ];
   const outer: AlgCase[] = [
-    { id: "outer-round-a", label: "Outer edges · Three round (A)", hint: "Three outer edge pieces need to go round. Bring them to the picture's places with outer turns, do the moves, undo the outer turns.", algs: ["2U 3L 2U' 3L'"] },
+    { id: "outer-round-a", label: "Outer edges · Three round (A)", hint: "Three outer edge pieces need to go round: near the top on the front left and front right edges, and near the back on the bottom left edge. Bring them there with outer turns, do the moves, undo the outer turns.", algs: ["2U 3L 2U' 3L'"] },
     { id: "outer-round-b", label: "Outer edges · Three round (B)", hint: "The same three, the other way round.", algs: ["3L 2U 3L' 2U'"] },
-    { id: "outer-round-c", label: "Outer edges · Three round (C)", hint: "Three outer edge pieces on the right side.", algs: ["2U 3R 2U' 3R'"] },
+    { id: "outer-round-c", label: "Outer edges · Three round (C)", hint: "A different three: near the top on the front right and back edges, and near the left on the bottom front edge.", algs: ["2U 3R 2U' 3R'"] },
     { id: "outer-round-d", label: "Outer edges · Three round (D)", hint: "The same three, the other way round.", algs: ["3R 2U 3R' 2U'"] },
   ];
   const how = [
@@ -145,16 +145,16 @@ function professor(): Stage[] {
     fullStage("inner", "Inner edges", "Inner edges (video part 1)", "The piece in the middle of some edges is in the wrong place or flipped",
       "Put the middle piece of each edge in place.", [],
       [
-        { id: "inner-round-a", label: "Inner edges · Three round (A)", hint: "Three middle edge pieces go round.", algs: ["3U 3L 3U' 3L'"] },
+        { id: "inner-round-a", label: "Inner edges · Three round (A)", hint: "Three middle edge pieces go round: on the front left, front right and bottom left edges.", algs: ["3U 3L 3U' 3L'"] },
         { id: "inner-round-b", label: "Inner edges · Three round (B)", hint: "The same three, the other way round.", algs: ["3L 3U 3L' 3U'"] },
-        { id: "inner-flip", label: "Inner edges · Two flipped", hint: "Two middle edge pieces are in place but flipped.", algs: ["3U 3L' 3B 3L 3B' 3L 3U' 3L'"] },
+        { id: "inner-flip", label: "Inner edges · Two flipped", hint: "Two middle edge pieces are in place but flipped. Hold them on the front left and bottom left edges.", algs: ["3U 3L' 3B 3L 3B' 3L 3U' 3L'"] },
       ]),
     fullStage("outer", "Outer edges", "Outer edges (video part 2)", "Inner edges done; some edge pieces next to them are in the wrong place",
       "Put the two pieces beside each inner edge in place, three at a time.", ["These pieces never flip in place: if one looks flipped, it's in the wrong place."],
       [
-        { id: "outer-round-a", label: "Outer edges · Three round (A)", hint: "Three outer edge pieces go round.", algs: ["2U 4L 2U' 4L'"] },
+        { id: "outer-round-a", label: "Outer edges · Three round (A)", hint: "Three outer edge pieces go round: near the top on the front left and front right edges, and near the back on the bottom left edge.", algs: ["2U 4L 2U' 4L'"] },
         { id: "outer-round-b", label: "Outer edges · Three round (B)", hint: "The same three, the other way round.", algs: ["4L 2U 4L' 2U'"] },
-        { id: "outer-round-c", label: "Outer edges · Three round (C)", hint: "Three outer edge pieces on the right side.", algs: ["2U 4R 2U' 4R'"] },
+        { id: "outer-round-c", label: "Outer edges · Three round (C)", hint: "A different three: near the top on the front right and back edges, and near the left on the bottom front edge.", algs: ["2U 4R 2U' 4R'"] },
         { id: "outer-round-d", label: "Outer edges · Three round (D)", hint: "The same three, the other way round.", algs: ["4R 2U 4R' 2U'"] },
       ]),
     fullStage("second", "2nd-layer edges", "2nd-layer edges (video part 3)", "Edges done; some two-colour pieces inside the sides (next to the edges) are wrong",
@@ -162,7 +162,7 @@ function professor(): Stage[] {
       [
         { id: "second-round-a", label: "2nd-layer edges · Three round (A)", hint: "Three of these pieces go round.", algs: ["3U 4L 3U' 4L'"] },
         { id: "second-round-b", label: "2nd-layer edges · Three round (B)", hint: "The same three, the other way round.", algs: ["4L 3U 4L' 3U'"] },
-        { id: "second-round-c", label: "2nd-layer edges · Three round (C)", hint: "Three of them on the right side.", algs: ["3U 4R 3U' 4R'"] },
+        { id: "second-round-c", label: "2nd-layer edges · Three round (C)", hint: "A different three (see the picture).", algs: ["3U 4R 3U' 4R'"] },
         { id: "second-round-d", label: "2nd-layer edges · Three round (D)", hint: "The same three, the other way round.", algs: ["4R 3U 4R' 3U'"] },
       ]),
     fullStage("centres", "Centres", "Centres (video parts 7–14)", "Everything else done; some one-colour triangles around the side centres are wrong",

@@ -66,8 +66,8 @@ export const square1: Puzzle = {
         HOLD,
       ],
       cases: [
-        { id: "corner-one", label: "Corners · One each", hint: "One white corner on top, one yellow corner on the bottom.", algs: ["(0,-1) / (-3,0) / (0,1)"] },
-        { id: "corner-two", label: "Corners · Two each", hint: "Two white corners on top, two yellow on the bottom.", algs: ["(0,-1) / (-2,-2) / (-1,0)"] },
+        { id: "corner-one", label: "Corners · One each", hint: "One white corner on top (hold it at the front left), one yellow corner on the bottom (front right).", algs: ["(0,-1) / (-3,0) / (0,1)"] },
+        { id: "corner-two", label: "Corners · Two each", hint: "Two white corners on top (front left and back right), two yellow on the bottom (front right and back left).", algs: ["(0,-1) / (-2,-2) / (-1,0)"] },
       ],
     },
     {
@@ -93,10 +93,13 @@ export const square1: Puzzle = {
       tips: ["Headlights: two corners on one side with the same colour. A layer with no headlights is \"diag\".", HOLD],
       cases: [
         { id: "diag-diag", label: "CP · Diag / diag", hint: "No headlights on either layer.", algs: ["/ (3,-3) / (-3,3) /"] },
-        { id: "adj-diag", label: "CP · Adj / diag", hint: "Headlights on one layer (hold them on the left); the other layer has none.", algs: ["/ (3,0) / (-3,0) / (3,0) / (-3,0) /"] },
-        { id: "adj-adj", label: "CP · Adj / adj", hint: "Headlights on both layers: hold both at the back.", algs: ["/ (-3,0) / (3,3) / (0,-3) /"] },
-        { id: "adj-solved", label: "CP · Adj / solved", hint: "Headlights on one layer (at the back); the other layer is done.", algs: ["/ (3,-3) / (3,0) / (-3,0) / (0,3) / (-3,0) / (3,0)"] },
-        { id: "diag-solved", label: "CP · Diag / solved", hint: "No headlights on one layer; the other layer is done.", algs: ["/ (3,3) / (3,0) / (3,3) / (3,0) / (3,3) / (3,0)"] },
+        { id: "adj-diag", label: "CP · Headlights below / diag on top", hint: "Matching corners (headlights) on the bottom layer: hold them on the left. The top has none.", algs: ["/ (3,0) / (-3,0) / (3,0) / (-3,0) /"] },
+        { id: "diag-adj", label: "CP · Headlights on top / diag below", hint: "Matching corners (headlights) on the top layer: hold them on the left. The bottom has none.", algs: ["/ (0,3) / (0,-3) / (0,3) / (0,-3) /"] },
+        { id: "adj-adj", label: "CP · Adj / adj", hint: "Matching corners (headlights) on both layers: hold both at the back.", algs: ["/ (-3,0) / (3,3) / (0,-3) /"] },
+        { id: "adj-solved", label: "CP · Headlights on top / bottom done", hint: "Matching corners (headlights) on the top layer: hold them at the back. The bottom is done.", algs: ["/ (3,-3) / (3,0) / (-3,0) / (0,3) / (-3,0) / (3,0)"] },
+        { id: "diag-solved", label: "CP · Diag on top / bottom done", hint: "No matching corners (headlights) on the top layer; the bottom is done.", algs: ["/ (3,3) / (3,0) / (3,3) / (3,0) / (3,3) / (3,0)"] },
+        { id: "solved-adj", label: "CP · Headlights below / top done", hint: "Matching corners (headlights) on the bottom layer: hold them at the front. The top is done.", algs: ["/ (-3,3) / (0,3) / (0,-3) / (3,0) / (0,-3) / (0,3)"] },
+        { id: "solved-diag", label: "CP · Diag below / top done", hint: "No matching corners (headlights) on the bottom layer; the top is done.", algs: ["/ (3,3) / (0,3) / (3,3) / (0,3) / (3,3) / (0,3)"] },
       ],
     },
     {

@@ -79,7 +79,8 @@ describe("big-cube algs do what the cards say", () => {
           if (i === 0) {
             // flips and swaps: 4 stickers; the 4x4's three- and four-edge PLL parity cases: up to 8
             if (c.id.startsWith("pll-parity-")) expect(ch.length, `${p.id} ${c.id}`).toBeGreaterThanOrEqual(4);
-            else expect(ch.length, `${p.id} ${c.id}`).toBe(4);
+            // (the 6x6's whole-edge ones: both pairs of halves, 8)
+            else expect(ch.length, `${p.id} ${c.id}`).toBe(p.size === 6 && /^(oll|pll)-parity$/.test(c.id) ? 8 : 4);
             for (const x of ch) { expect(kindN(x.pos, p.size)).toBe("edge"); expect(x.pos[1]).toBe(p.size - 1); }
           } else for (const x of ch) expect(x.pos[1], `${p.id} ${c.id} alt ${i}`).toBe(p.size - 1);
         });

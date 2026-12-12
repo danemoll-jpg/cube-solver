@@ -58,7 +58,13 @@ export const getRead = () => { const r = get<SavedRead | null>("read.3x3", null)
 export const setRead = (r: SavedRead | null) => set("read.3x3", r);
 
 /** What the scan said, shown as a note on the step they led to. */
-export interface Found { route: string; text: string; at: number; extra?: string }
+export interface Found {
+  route: string; text: string; at: number; extra?: string;
+  /** per alg of the case: the turn of the top that comes first, and the one that finishes (src/read/lineup.ts) */
+  turns?: Record<string, { pre: string; post: string }>;
+  /** Dan's own cube after each of those first turns ("" = as it is now) */
+  pics?: Record<string, string>;
+}
 export const getFound = () => get<Found | null>("found", null);
 export const setFound = (f: Found | null) => set("found", f);
 

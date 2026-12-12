@@ -39,7 +39,7 @@ const SHAPED: Record<string, () => flowX.ScanDef> = {
 
 registerSW({ immediate: true });
 /** Shown on the home screen; bump it with every build Dan should check. */
-const VERSION = "6.2";
+const VERSION = "6.3";
 
 const app = document.getElementById("app")!;
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
@@ -113,7 +113,7 @@ function home() {
   ).join("");
   const later = LATER.map((l) => `<div class="tile off" aria-disabled="true">${laterIcon(l.icon)}<span>${esc(l.name)}</span><small>later</small></div>`).join("");
   return `${header("Where was I?")}
-    <main><p class="lead">Which kind of puzzle are you solving?</p><div class="tiles">${groups}${later}</div><p class="version">Version ${VERSION} — photos take themselves</p></main>`;
+    <main><p class="lead">Which kind of puzzle are you solving?</p><div class="tiles">${groups}${later}</div><p class="version">Version ${VERSION} — hold it like this, checked</p></main>`;
 }
 
 function groupScreen(id: string) {
@@ -215,11 +215,12 @@ function card(p: Puzzle, st: Stage, c: AlgCase | null) {
   const idx = list.findIndex((s) => s.id === st.id);
   const next = list[idx + 1];
   const backTo = c ? `/${p.id}/${st.id}` : listRoute(p);
-  let body = "";
+  let body = "", first: string | undefined;
   if (c) {
     const key = `${p.id}/${c.id}`;
     const mine = store.getMine(key).filter((a) => c.algs.includes(a));
     const shown = mine.length ? mine : c.algs;
+    first = shown[0];
     const algs = c.algs
       .map((a, i) => `<li><button type="button" class="alg ${a === shown[0] ? "on" : ""}" data-alg="${esc(a)}">${esc(a)}<small class="chunk-line">${esc(chunkLine(a))}</small></button>
         <label class="tick"><input type="checkbox" data-mine="${esc(key)}" data-i="${i}" ${mine.includes(a) ? "checked" : ""}> I use this</label></li>`)
@@ -228,7 +229,7 @@ function card(p: Puzzle, st: Stage, c: AlgCase | null) {
     const [num, nick] = c.label.includes(" · ") ? c.label.split(" · ") : /perm/.test(c.label) ? ["", c.label] : [c.label, ""];
     body = `<div class="case-head">${casePic(p, st, c, 132)}<div>${nick ? `<p class="case-name">${esc(nick)}</p>` : ""}<p class="hint">${esc(c.hint ?? "")}</p>${num ? `<small class="label">${esc(num)}</small>` : ""}</div></div>
       <div class="chunks" id="chunks" data-alg="${esc(shown[0])}">${chunksHtml(shown[0])}</div>
-      <div id="player" class="player" data-alg="${esc(shown[0])}"><p class="loading">Loading animation…</p></div>
+      <div id="player" class="player" data-alg="${esc(flow.playFor(route, shown[0]))}"><p class="loading">Loading animation…</p></div>
       <details class="algs" ${c.algs.length > 1 ? "open" : ""}><summary>Moves${c.algs.length > 1 ? ` (${c.algs.length} versions)` : ""}</summary><ul>${algs}</ul></details>`;
   } else {
     body = `<div class="case-head"><span class="pics">${progressSvgs(p, stagesFor(p), st, 112).join("")}</span><div><p class="hint">Your cube looks like this (grey = not done yet).</p><small class="label">${esc(st.label)}</small></div></div>
@@ -240,7 +241,7 @@ function card(p: Puzzle, st: Stage, c: AlgCase | null) {
     ? `<a class="row small" href="#/${p.id}/${next.id}">${stagePic(p, next, 64)}<span>${esc(next.goal)}<small>${esc(next.label)}</small></span></a>`
     : `<p class="done">${esc(p.finish)}</p>`;
   return `${header(st.title, backTo, route)}<main>${pinnedBanner(route)}
-    ${foundNote(route)}<p class="goal">${esc(st.goal)}</p>${body}
+    ${foundNote(route, first)}<p class="goal">${esc(st.goal)}</p>${body}
     <h2>Next step</h2>${again}${peek}</main>`;
 }
 
@@ -368,7 +369,12 @@ app.addEventListener("click", (e) => {
   if (algBtn && algBtn.classList.contains("alg")) {
     document.querySelectorAll(".alg.on").forEach((b) => b.classList.remove("on"));
     algBtn.classList.add("on");
-    playerHandle?.setAlg(algBtn.dataset.alg!);
+    const here = location.hash.replace(/^#/, "");
+    const play = flow.playFor(here, algBtn.dataset.alg!);
+    playerHandle?.setAlg(play);
+    document.getElementById("player")!.dataset.alg = play;
+    const note = document.querySelector("main .found:not(.big)");
+    if (note && store.getFound()?.turns) note.outerHTML = foundNote(here, algBtn.dataset.alg!); // each version can need its own first turn
     const ch = document.getElementById("chunks");
     if (ch) { ch.dataset.alg = algBtn.dataset.alg!; ch.innerHTML = chunksHtml(algBtn.dataset.alg!); }
   }
@@ -389,7 +395,7 @@ app.addEventListener("change", async (e) => {
   if (t.dataset.scanfilex !== undefined && t.files?.[0]) await flowX.onScanFileX(t.files[0]);
 });
 
-smart.init(() => { keepScroll = true; render(); }, VERSION);
+smart.init(() => { keepScroll = true; render(); }, VERSION, (alg) => playerHandle?.setAlg(alg));
 window.addEventListener("hashchange", render);
 // Reopening the app after a break: go straight back to the pinned step.
 const pin = store.getPin();

@@ -8,13 +8,15 @@
 //
 // Round 6b: the same screens scan the 4x4 (16 dots). Its middles move, so
 // its sides are known by the same order. `use(pid)` picks the puzzle.
-import { groupRoute } from "../data";
+import { findPuzzle, groupRoute } from "../data";
+import { cube2 } from "../data/cube2";
+import { topWords } from "../read/lineup";
 import { COLOURS, isoSvg, llSvg } from "../cube/draw";
 import { applyAlg, type Face, type State } from "../cube/sim";
 import { isoSvgN } from "../cube/drawN";
 import { faceletsN, readFacesN, type ReadingN } from "../read/facesN";
 import { findStepN, routeForN, type FoundN } from "../read/stageN";
-import { noteFor } from "./scanflow";
+import { noteFor, turnsFor, type Note } from "./scanflow";
 import type { RGB } from "../read/colour";
 import { FACELETS2, readFaces2, SLOTS2, type Reading2, type Scans2, type Slot2 } from "../read/faces2";
 import { cellCentres, findGrid, isUneven, nominalGrid, SCAN_SIZE, type GridRead } from "../read/grid";
@@ -296,9 +298,7 @@ export function onYes2(): string {
   return route;
 }
 
-const topWords = (t: string) => (t === "U2" ? "twice (half way round)" : t === "U" ? "once to the left" : "once to the right");
-
-export function noteFor2(f: Found2, s: State): { text: string; extra?: string } {
+export function noteFor2(f: Found2, s: State): Note {
   const held = applyAlg(s, f.hold);
   switch (f.kind) {
     case "solved":
@@ -308,19 +308,25 @@ export function noteFor2(f: Found2, s: State): { text: string; extra?: string } 
     case "layer": {
       const left = f.done === 3 ? "It's the last white corner." : `(${4 - f.done} white corners to go.)`;
       return {
-        text: `From your scan: hold the cube with <b>white on the bottom</b>, turned so the gap for the <b>white–green–orange</b> corner is at the front, on the right${f.top ? `, and turn the top until that corner is right above the gap` : ""} (like this). ${left} <small>Then do the same for the next white corner.</small>`,
+        text: `From your scan: hold the cube with <b>white on the bottom</b>, turned so the gap for the <b>white–green–orange</b> corner is at the front, on the right (like this). ${left} <small>Then do the same for the next white corner.</small>`,
         extra: isoSvg(applyAlg(held, f.top), 2, "full", "top", 110),
+        turns: Object.fromEntries(cube2.stages.find((x) => x.id === "layer")!.cases!.find((c) => c.id === f.caseId)!.algs.map((a) => [a, { pre: f.top, post: "" }])),
+        pics: Object.fromEntries(["", f.top].map((u) => [u, isoSvg(u ? applyAlg(held, u) : held, 2, "full", "top", 96)])),
       };
     }
     case "layer-stuck":
       return { text: `A white corner is in the bottom layer but in the wrong place. Hold it at the front, on the right (white layer on the bottom), do the <b>Sexy move</b> once (R U R' U') to lift it to the top, then show me the cube again.`, extra: isoSvg(held, 2, "full", "top", 120) };
     case "case":
-      return { text: `From your scan: hold the cube with the <b>white layer on the bottom</b>. Your top looks like this — turn it until it matches the picture:`, extra: llSvg(held, 2, "full", 96) };
+      return {
+        text: `From your scan: hold the cube with the <b>white layer on the bottom</b> and the <b>green</b> side of that layer facing you. Your top looks like this:`,
+        extra: llSvg(held, 2, "full", 96),
+        ...turnsFor(cube2, f.stage, f.caseId, held, 2, (t) => llSvg(t, 2, "full", 96)),
+      };
   }
 }
 
 /** The 4x4: which of the big-cube steps, or the 3x3 step it has become. */
-function noteForN(f: FoundN, r: ReadingN): { text: string; extra?: string } {
+function noteForN(f: FoundN, r: ReadingN): Note {
   const pic = isoSvgN(r.state, r.N, "full", 120);
   switch (f.kind) {
     case "centres":
@@ -329,10 +335,22 @@ function noteForN(f: FoundN, r: ReadingN): { text: string; extra?: string } {
       return { text: `From your scan: the middles are done ✓. Now <b>pair the edges</b> (${f.done} of 12 edges are paired).`, extra: pic };
     case "edge-flip":
       return { text: `From your scan: the middles are done ✓ and 11 edges are paired. The last edge's ${f.caseId === "l2e-parity" ? "two outer halves" : "two halves next to its middle piece"} are the wrong way round (its middle piece is fine): that's the <b>last-edge parity</b>. Hold that edge at the front, on top.`, extra: pic };
-    case "parity":
+    case "parity": {
+      const two = f.caseId === "oll-parity" ? "one top edge is flipped" : "two top edges are swapped";
+      // which way to turn the top first: only known for the case's first moves
+      if (f.turn) {
+        const alg = findPuzzle(P.pid)!.stages.find((x) => x.id === "parity")!.cases!.find((c) => c.id === f.caseId)!.algs[0];
+        return {
+          text: `From your scan: <b>${f.caseId === "oll-parity" ? "OLL" : "PLL"} parity</b> — ${two}, which can't happen on a 3x3. Hold the cube with <b>green facing you</b> and yellow on top. Your top looks like this (edges drawn as one piece):`,
+          extra: pic,
+          turns: { [alg]: f.turn },
+          pics: Object.fromEntries(["", f.turn.pre].map((u) => [u, llSvg(u ? applyAlg(f.cube, u) : f.cube, 3, "full", 96)])),
+        };
+      }
       return f.caseId === "oll-parity"
         ? { text: `From your scan: <b>OLL parity</b> — one top edge is flipped, which can't happen on a 3x3. Hold that edge at the front, top on top.`, extra: pic }
-        : { text: `From your scan: <b>PLL parity</b> — two top edges are swapped, which can't happen on a 3x3. Hold them at the front and back.`, extra: pic };
+        : { text: `From your scan: <b>PLL parity</b> — two top edges are swapped, which can't happen on a 3x3. The corners aren't done yet either, so hold it any way round (yellow on top): do these moves once, then show me the cube again.`, extra: pic };
+    }
     case "three": {
       const n = noteFor(f.found, f.cube);
       return { ...n, text: `Middles and edges done ✓ — it's a 3x3 now. ${n.text}` };

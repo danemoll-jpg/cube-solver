@@ -8,7 +8,10 @@ import { groupRoute } from "../data";
 import { isoSvg, llSvg, COLOURS } from "../cube/draw";
 import { sendReport } from "./send";
 import * as auto from "./autoshot";
-import { applyAlg, type Face, type State } from "../cube/sim";
+import { applyAlg, turnAndRename, type Face, type State } from "../cube/sim";
+import { cube3 } from "../data/cube3";
+import type { Puzzle } from "../data/types";
+import { lineUps, topWords, TURNS, withTurns } from "../read/lineup";
 import type { RGB } from "../read/colour";
 import { faceletsOfSlot, readFaces, SLOTS, type FaceReading, type Layout, type Scans, type Slot } from "../read/faces";
 import { cellCentres, findGrid, isSide, isUneven, nominalGrid, SCAN_SIZE, type GridRead } from "../read/grid";
@@ -331,16 +334,23 @@ export function onYes(): string {
   return route;
 }
 
+export type Note = Pick<store.Found, "text" | "extra" | "turns" | "pics">;
+/** First turns for a case's moves, with Dan's cube drawn before and after each. */
+export function turnsFor(p: Puzzle, stage: string, caseId: string, s: State, size: 2 | 3, draw: (t: State) => string): Pick<Note, "turns" | "pics"> {
+  const turns = lineUps(stage, p.stages.find((x) => x.id === stage)!.cases!.find((c) => c.id === caseId)!.algs, s, size);
+  if (!Object.keys(turns).length) return {};
+  return { turns, pics: Object.fromEntries(["", ...Object.values(turns).map((t) => t.pre)].map((u) => [u, draw(u ? applyAlg(s, u) : s)])) };
+}
+
 /** The note on the step: what the scan (or the smart cube) found. */
-export function noteFor(f: Found, s: State, from: "scan" | "cube" = "scan"): { text: string; extra?: string } {
+export function noteFor(f: Found, s: State, from: "scan" | "cube" = "scan"): Note {
   const From = from === "cube" ? "From your cube" : "From your scan";
   const again = from === "cube" ? "and the smart cube will show me" : "then show me the cube again";
   switch (f.kind) {
     case "solved":
       return { text: "Your cube is solved! 🎉", extra: isoSvg(s, 3, "full", "top", 120) };
     case "turn-top": {
-      const how = f.turns === "U2" ? "twice (half way round)" : f.turns === "U" ? "once to the left" : "once to the right";
-      return { text: `Almost there: just turn the top ${how} and every side will match.`, extra: llSvg(s, 3, "full", 110) };
+      return { text: `Almost there: just turn the top ${topWords(f.turns)} and every side will match.`, extra: llSvg(s, 3, "full", 110) };
     }
     case "cross":
       return { text: `${From}: the white cross on the bottom isn't finished yet (a side's bottom row doesn't match its middle colour).` };
@@ -349,14 +359,23 @@ export function noteFor(f: Found, s: State, from: "scan" | "cube" = "scan"): { t
       return {
         text: `${From}: turn the whole cube so <b>${COLOUR_WORD[f.front]}</b> faces you and <b>${COLOUR_WORD[f.right]}</b> is on your right, yellow still on top (like this). The gap to fill is then at the front, on the right. ${left} <small>The pictures below may show other colours: match the shape.</small>`,
         extra: isoSvg(f.hold ? applyAlg(s, f.hold) : s, 3, "full", "top", 110),
+        // (worked out on the cube with its colours renamed, drawn with its own)
+        ...turnsFor(cube3, "f2l", f.caseId, f.hold ? turnAndRename(s, f.hold) : s, 3, () => ""),
+        ...f2lPics(f.hold ? applyAlg(s, f.hold) : s),
       };
     }
     case "f2l-stuck":
       return { text: `A piece you need is stuck in the wrong gap. Lift it out to the top (turn that side up, turn the top, turn the side back), ${again}.`, extra: isoSvg(s, 3, "full", "top", 120) };
     case "case":
-      return { text: `${From}: this is your next step. Your top looks like this:`, extra: llSvg(s, 3, "full", 96) };
+      return {
+        text: `${From}: this is your next step. Hold the cube with <b>green facing you</b> and yellow on top. Your top looks like this:`,
+        extra: llSvg(s, 3, "full", 96),
+        ...turnsFor(cube3, f.stage, f.caseId, s, 3, (t) => llSvg(t, 3, "full", 96)),
+      };
   }
 }
+
+const f2lPics = (s: State) => ({ pics: Object.fromEntries(TURNS.map((u) => [u, isoSvg(u ? applyAlg(s, u) : s, 3, "full", "top", 96)])) });
 
 /** Steps that have no card of their own (solved, nearly solved, stuck piece). */
 export function foundScreen(header: Header): string {
@@ -368,10 +387,22 @@ export function foundScreen(header: Header): string {
 }
 
 /** The note at the top of a step that the scan led to. */
-export function foundNote(route: string): string {
+export function foundNote(route: string, alg?: string): string {
   const f = store.getFound();
   if (!f || f.route !== route) return "";
-  return `<div class="found">${f.extra ?? ""}<p>${f.text}</p></div>`;
+  const t = alg ? f.turns?.[alg] : undefined;
+  if (!t || !f.pics) return `<div class="found">${f.extra ?? ""}<p>${f.text}</p></div>`;
+  // "Turn the top once to the right first": your cube now → the turn → your cube ready for the moves
+  const now = f.pics[""] ?? "";
+  return `<div class="found turns"><p>${f.text}</p>${t.pre
+    ? `<div class="turn-row">${now}<span>➜</span>${f.pics[t.pre] ?? ""}</div><p class="first"><b>First turn the top ${topWords(t.pre)}</b> (${t.pre})${t.pre === "U2" ? "" : `: its front row moves to your ${t.pre === "U" ? "left" : "right"}`}. Then do the moves below.</p>`
+    : `<div class="turn-row">${now}</div><p class="first"><b>Don't turn the top</b>: it's already the right way round. Just do the moves below.</p>`}${
+    t.post ? `<p>At the very end, turn the top ${topWords(t.post)} (${t.post}).</p>` : ""}</div>`;
+}
+/** What the animation plays on this page: the moves, with the turns of the top for Dan's cube put in. */
+export function playFor(route: string, alg: string): string {
+  const f = store.getFound();
+  return f?.route === route ? withTurns(alg, f.turns?.[alg]) : alg;
 }
 
 /** Everything the app saw, as a file Dan can send (only when he taps the button). */

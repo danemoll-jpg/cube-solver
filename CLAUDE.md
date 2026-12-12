@@ -95,6 +95,10 @@
   Layout.px = bigger picture for many stickers; `CHECK_SECS=150 npm run scan:check …` (slow lock-on).
   Square-1 (v5.9, `src/read/sq1Scan.ts`): cube shape only, 6 photos (top, 4 sides, bottom), hold
   fitted (4 ways) by the middle layer's fixed left half; `src/read/scanSq.test.ts`. Square-2 deferred.
+- **Hold instructions (v6.3):** any words about places (left, right, front, back, facing) in a case's `label`/`hint`
+  must have a check in `src/data/holds.test.ts` (phrase → predicate on the simulator), or `npm test` fails. After a scan
+  `src/read/lineup.ts` works out the turn of the top before (and after) the moves; stored in `Found.turns`/`pics`,
+  shown by `foundNote`, put into the animation by `playFor`. In the app U = "once to the left", U' = "once to the right".
 - **Auto-photo, one rule for every scanner (v6.2, Dan: "auto-pic every time"):** `src/read/auto.ts` (`AutoShot`:
   side found and held 0.6 s; with a shine 1.3 s, then taken anyway with those stickers "uneven" = unsure, red
   ring; a bad frame costs its own time, never starts over), shared screen `src/ui/autoshot.ts` (outline fills

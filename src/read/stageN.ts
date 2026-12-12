@@ -3,8 +3,11 @@
 // finder — except when it can't be a real 3x3 (parity): one edge flipped
 // (OLL parity) or two edges swapped (PLL parity), which land on the parity
 // cards.
-import { faceOf, FACE_N as FACE3, reHold, type Face, type State, type Sticker, type Vec } from "../cube/sim";
-import { faceOfN, type StateN } from "../cube/simN";
+import { applyAlg, faceOf, FACE_N as FACE3, reHold, type Face, type State, type Sticker, type Vec } from "../cube/sim";
+import { caseStateN, faceOfN, kindN, type StateN } from "../cube/simN";
+import { cube4 } from "../data/big";
+import { llGrid } from "../cube/ll";
+import { TURNS, type LineUp } from "./lineup";
 import type { Mode } from "../store";
 import { findStep, routeFor, type Found } from "./stage";
 
@@ -13,7 +16,7 @@ export type FoundN =
   | { kind: "edges"; done: number }
   /** 5x5 (Round 11): the last edge's two outer halves swapped (its middle piece is fine) */
   | { kind: "edge-flip"; caseId: "l2e-parity" | "l2e-parity-inner" }
-  | { kind: "parity"; caseId: "oll-parity" | "pll-parity"; cube: State }
+  | { kind: "parity"; caseId: string; cube: State; turn?: LineUp }
   | { kind: "three"; found: Found; cube: State };
 
 const key = (p: Vec, n: Vec) => `${p.join(",")}|${n.join(",")}`;
@@ -80,13 +83,31 @@ export function findStepN(s: StateN, N: 4 | 5 | 6 | 7, mode: Mode = "full"): Fou
   try { found = findStep(cube, mode); }
   catch (e) {
     if (odd) throw e; // a paired 5x5 is always a real 3x3: these colours can't be right
-    return { kind: "parity", caseId: flipParity(cube) ? "oll-parity" : "pll-parity", cube };
+    return flipParity(cube) ? ollParity(cube) : pllParity(cube, N);
   }
   if (odd) return { kind: "three", found, cube };
   // findStep can still give an answer with a flipped edge (e.g. a top that happens to match): check
-  if (found.kind === "case" && (found.stage.startsWith("oll") || found.stage.startsWith("pll")) && flipParity(cube)) return { kind: "parity", caseId: "oll-parity", cube };
-  if (found.kind === "case" && found.stage.startsWith("pll") && permParity(cube)) return { kind: "parity", caseId: "pll-parity", cube };
+  if (found.kind === "case" && (found.stage.startsWith("oll") || found.stage.startsWith("pll")) && flipParity(cube)) return ollParity(cube);
+  if (found.kind === "case" && found.stage.startsWith("pll") && permParity(cube)) return pllParity(cube, N);
   return { kind: "three", found, cube };
+}
+
+type Parity = Extract<FoundN, { kind: "parity" }>;
+/** One top edge flipped: the turn of the top that brings a flipped one to the front (where the moves need it). */
+function ollParity(cube: State): Parity {
+  const pre = TURNS.find((u) => llGrid(applyAlg(cube, u), 3)[3][2]!.colour !== "U");
+  return { kind: "parity", caseId: "oll-parity", cube, ...(pre === undefined ? {} : { turn: { pre, post: "" } }) };
+}
+/** The top row's side stickers, all the way round: enough to tell two last-step cubes apart. */
+const topRow = (at: (x: number, z: number, n: Vec) => Face) => [-1, 0, 1].flatMap((i) => [at(i, 1, [0, 0, 1]), at(i, -1, [0, 0, -1]), at(1, i, [1, 0, 0]), at(-1, i, [-1, 0, 0])]).join("");
+/** Edges swapped in a way a 3x3 can't have: which of the 4x4's pictures it is, and how to turn the top to match it. */
+function pllParity(cube: State, N: number): Parity {
+  const mine = topRow((x, z, n) => faceOf(cube.find((k) => k.pos.join() === [x, 1, z].join() && k.n.join() === n.join())!.homeN));
+  if (N === 4) for (const pre of TURNS) for (const c of cube4.stages.find((s) => s.id === "parity")!.cases!) if (c.id.startsWith("pll")) for (const post of TURNS) {
+    const s = caseStateN(`${pre} ${c.algs[0]} ${post}`, 4);
+    if (topRow((x, z, n) => faceOfN(s.find((k) => k.n.join() === n.join() && k.pos[1] === 3 && [k.pos[0], k.pos[2]].every((v, i) => ([x, z][i] ? v === 3 * [x, z][i] : Math.abs(v) === 1)) && kindN(k.pos, 4) !== "centre")!.homeN)) === mine) return { kind: "parity", caseId: c.id, cube, turn: { pre, post } };
+  }
+  return { kind: "parity", caseId: "pll-parity", cube }; // the corners aren't done either: do it once, then look again
 }
 
 /** An odd number of flipped edges (not possible on a real 3x3). */
