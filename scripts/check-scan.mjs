@@ -27,7 +27,7 @@ const page = await ctx.newPage();
 const errors = [];
 page.on("pageerror", (e) => errors.push(String(e)));
 page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
-await page.goto(base + `#/${P}/scan/new`);
+await page.goto(base + `#/${P}/scan/${shaped && !/-last-/.test(video) ? "all" : "new"}`); // shaped: the whole puzzle unless it's a last-side video (v6.6)
 const t0 = Date.now();
 let shot = 0;
 const says = new Set();

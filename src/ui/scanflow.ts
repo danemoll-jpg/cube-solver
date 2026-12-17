@@ -1,3 +1,4 @@
+import { APP_ID } from "../app";
 // "Show me your cube" for the 3x3, Round 2b: Dan points one side at a time
 // straight at the camera. A big square with nine dots sits over the live
 // picture; each dot shows the colour it reads. When the middle is a side we
@@ -412,7 +413,7 @@ export async function shareReading(version: string) {
   const r = currentReading();
   const slots = SLOTS.filter((s) => saved.scans[s]);
   const json = JSON.stringify({
-    app: "where-was-i", version, kind: "face-scan", ...saved,
+    app: APP_ID, version, kind: "face-scan", ...saved,
     // the five camera pictures, also as files on the PC (see scripts/phone.mjs)
     photos: slots.map((s) => saved.scans[s].jpeg ?? ""),
     photoNames: slots.map((s) => (s.startsWith("warm") && r ? ((s === "warmA") === r.layout.warmAIsOrange ? "orange" : "red") : s)),

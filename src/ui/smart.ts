@@ -1,3 +1,4 @@
+import { APP_ID } from "../app";
 // "Connect my smart cube" (3x3, Round 3): a GAN smart cube over Bluetooth
 // tells the app exactly where every sticker is, so there's nothing to check:
 // the app jumps to the next step and keeps following as Dan turns the cube.
@@ -321,7 +322,7 @@ export async function sendCube() {
   const cube = follower.cube();
   const step = follower.step(store.getMode("3x3"));
   const json = JSON.stringify({
-    app: "where-was-i", version: appVersion, kind: "smart-cube", at: new Date().toISOString(),
+    app: APP_ID, version: appVersion, kind: "smart-cube", at: new Date().toISOString(),
     status, name, model, protocol: link?.protocol ?? null, battery,
     // the cube's own strings (white top, URFDLB) and the app's reading of the latest (yellow top)
     firstFacelets: said.first, facelets: said.last, stringsReceived: said.strings,

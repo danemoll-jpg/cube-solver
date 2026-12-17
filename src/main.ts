@@ -1,4 +1,5 @@
 import "./style.css";
+import { APP_NAME } from "./app";
 import { registerSW } from "virtual:pwa-register";
 import { isoSvg } from "./cube/draw";
 import { headlights, ollEdgeShape, f2lGroup } from "./cube/ll";
@@ -40,7 +41,7 @@ const SHAPED: Record<string, () => flowX.ScanDef> = {
 
 registerSW({ immediate: true });
 /** Shown on the home screen; bump it with every build Dan should check. */
-const VERSION = "6.5";
+const VERSION = "6.6";
 
 const app = document.getElementById("app")!;
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
@@ -93,7 +94,7 @@ function header(title: string, back?: string, route?: string) {
   const pin = store.getPin();
   const pinned = route && pin?.route === route;
   return `<header class="top">
-    ${back !== undefined ? `<a class="back" href="#${back}" aria-label="Back">‹</a>` : `<span class="back"></span>`}
+    <span class="nav">${back !== undefined ? `<a class="back" href="#${back}" aria-label="Back">‹</a>` : `<span class="back"></span>`}${back !== undefined ? `<a class="home" href="#/" aria-label="Home" title="Home"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M3 11.5 12 4l9 7.5M5.5 9.5V20h4.5v-6h4v6h4.5V9.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></svg></a>` : ""}</span>
     <h1>${esc(title)}</h1>
     ${route ? `<button type="button" class="pin ${pinned ? "on" : ""}" data-pin="${esc(route)}">${pinned ? "📌 Pinned" : "📌 Pin"}</button>` : "<span></span>"}
   </header>`;
@@ -113,8 +114,8 @@ function home() {
     (g) => `<a class="tile" href="#/g/${g.id}">${solvedPic(g.puzzles[g.id === "cubes" ? 1 : 0], 84)}<span>${esc(g.name)}</span><small>${g.puzzles.length} puzzles</small></a>`,
   ).join("");
   const later = LATER.map((l) => `<div class="tile off" aria-disabled="true">${laterIcon(l.icon)}<span>${esc(l.name)}</span><small>later</small></div>`).join("");
-  return `${header("Where was I?")}
-    <main><p class="lead">Which kind of puzzle are you solving?</p><div class="tiles">${groups}${later}</div><p class="version">Version ${VERSION} — new: Skewb, with photo scan</p></main>`;
+  return `${header(APP_NAME)}
+    <main><p class="lead">Which kind of puzzle are you solving?</p><div class="tiles">${groups}${later}</div><p class="version">Version ${VERSION} — new: one photo of the grey side for the megaminxes, Home button</p></main>`;
 }
 
 function groupScreen(id: string) {
@@ -281,7 +282,7 @@ function render() {
   else if (shaped && !sid) html = flowX.readStartX(header, solvedPic(p, 120));
   else if (scanX) {
     html = flowX.scanScreenX(header, kind);
-    if (kind === "new") history.replaceState(null, "", `#/${p.id}/scan`);
+    if (kind === "new" || kind === "all") history.replaceState(null, "", `#/${p.id}/scan`);
   }
   else if (shaped && sid === "check") html = flowX.checkScreenX(header);
   else if (shaped && sid === "found") html = flowX.foundScreenX(header);

@@ -1,3 +1,4 @@
+import { APP_ID } from "../app";
 // "Show me your cube" for the 2x2 (Round 5). Same idea as the 3x3 face
 // scan — a square with dots over the live picture, auto-capture when the
 // dots hold steady — but four dots, and the sides are known by the order
@@ -371,7 +372,7 @@ export async function shareReading2(version: string) {
   if (!saved) return;
   const r = currentReading();
   const json = JSON.stringify({
-    app: "where-was-i", version, kind: `face-scan-${P.pid}`, ...saved,
+    app: APP_ID, version, kind: `face-scan-${P.pid}`, ...saved,
     photos: SLOTS2.map((s) => saved.scans[s]?.jpeg ?? ""), photoNames: SLOTS2,
     shown: r?.shown, problem: r?.problem, doubtful: r?.doubtful, conflicts: r?.conflicts,
     stuck: auto.stuckFor(P.pid), screen: [innerWidth, innerHeight], agent: navigator.userAgent,

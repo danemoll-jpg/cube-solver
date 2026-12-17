@@ -1,3 +1,4 @@
+import { APP_ID } from "../app";
 // The auto-photo as Dan sees it, shared by all three scan screens (v6.2):
 // the outline fills with green while the side is held, a plain reason when
 // it's waiting, then a white flash, a big tick with "Got it — side 2 of 4"
@@ -110,7 +111,7 @@ export async function sendStuck(version: string) {
   const s = store.getStuck();
   if (!s) return;
   const { jpeg, ...rest } = s;
-  const json = JSON.stringify({ app: "where-was-i", version, kind: `scan-stuck-${s.pid}`, ...rest, photos: [jpeg], photoNames: [`stuck-${s.side}`], screen: [innerWidth, innerHeight], agent: navigator.userAgent }, null, 1);
+  const json = JSON.stringify({ app: APP_ID, version, kind: `scan-stuck-${s.pid}`, ...rest, photos: [jpeg], photoNames: [`stuck-${s.side}`], screen: [innerWidth, innerHeight], agent: navigator.userAgent }, null, 1);
   const how = await sendReport(json, `stuck-${s.pid}-${new Date(s.at).toISOString().slice(0, 16).replace(/[:T]/g, "-")}.json`, `What the cube app saw (${s.pid})`);
   const btn = document.querySelector<HTMLElement>("[data-sendstuck]");
   if (btn && how === "pc") btn.textContent = "Sent to your PC ✓";

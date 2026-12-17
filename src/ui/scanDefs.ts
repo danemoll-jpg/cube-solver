@@ -12,6 +12,7 @@ import { skewb } from "../data/skewb";
 import { findStepK, LAYOUT_K, readSkewb, SLOTS_K, type FoundK, type ReadingK, type ScansK, type SlotK } from "../read/skewbScan";
 import type { ScanDef } from "./scanflowX";
 import { findStepSq1, firstIndexSq, layoutSq, readSq1, SLOTS_SQ, type ColSq, type ReadingSq, type ScansSq, type SlotSq } from "../read/sq1Scan";
+import { findStepLast, geoLast, readMinxLast, type ReadingL } from "../read/minxLast";
 import { cellsPerSide, findStepMega, findStepMinxN, layoutM, readMinx, SLOT_IDS, type ReadingM, type ScansM } from "../read/minxScan";
 
 const PYRA_ASK: Record<string, string> = {
@@ -99,12 +100,36 @@ export function minxDef(p: Puzzle): ScanDef {
         const i = p.stages.findIndex((x) => x.id === g.stage), done = p.stages.slice(0, i).filter((x) => x.id !== "parity").map((x) => x.title);
         return { route: `/${pid}/${g.stage}`, text: `${done.length ? `${done.join(", ")} done ✓. ` : ""}Your next step: <b>${p.stages[i].title}</b>.` };
       }
-      const f = findStepMega((r as ReadingM).state);
-      if (f.kind === "solved") return { route: `/${pid}/found`, text: `Your ${p.name.toLowerCase()} is <b>solved</b> 🎉` };
-      if (f.kind === "turn-top") return { route: `/${pid}/found`, text: "Everything is done ✓: just <b>turn the grey top</b> until it lines up." };
-      return { route: `/${pid}/${f.stage}`, text: MEGA_TEXT[f.stage] ?? "" };
+      return megaStep(pid, p.name, findStepMega((r as ReadingM).state));
+    },
+    last: {
+      lead: `Show me the <b>grey side</b> in one photo and I'll show you the next step. I take everything under it as done; if more is left, scan the whole ${p.name.toLowerCase()}.`,
+      button: "Show me the grey side",
+      slots: ["last"], slotName: { last: "Grey side and the five round it" },
+      layout: () => geoLast(P).layout, index: (_s, k) => k,
+      ask: () => `Hold it with the <b>grey side facing you</b>, any way round, and look straight down on it: the grey side in the middle and the five sides round it filling the outline.`,
+      read: (scans, fixed) => readMinxLast(P, scans.last.samples, scans.last.uneven, fixed),
+      palette: (r) => Object.fromEntries(Object.entries((r as ReadingL).middleRgb ?? {}).map(([k, c]) => [k, `rgb(${c.join(",")})`])),
+      step: (r) => {
+        const f = findStepLast(P, r as ReadingL, p.stages);
+        if (f.kind === "below") return { route: `/${pid}/found`, text: `Not everything under the grey side is done (the red rings), so one photo isn't enough. <a href="#/${pid}/scan/all">Scan the whole ${p.name.toLowerCase()}</a>, or pick your step from pictures.` };
+        if (f.kind === "own") {
+          if (f.found.kind === "solved") return { route: `/${pid}/found`, text: `Your ${p.name.toLowerCase()} is <b>solved</b> 🎉` };
+          const st = p.stages.find((x) => x.id === (f.found as { stage: string }).stage)!;
+          return { route: `/${pid}/${st.id}`, text: `Your next step: <b>${st.title}</b>.` };
+        }
+        if (mega) return megaStep(pid, p.name, f.found);
+        const m = megaStep("megaminx", p.name, f.found);
+        return { route: m.route, text: `It's like a megaminx now, with everything under the grey side done ✓. ${m.text} <small>(The megaminx's steps: turn only the outer layers.)</small>` };
+      },
     },
   };
+}
+
+function megaStep(pid: string, name: string, f: ReturnType<typeof findStepMega>): { route: string; text: string } {
+  if (f.kind === "solved") return { route: `/${pid}/found`, text: `Your ${name.toLowerCase()} is <b>solved</b> 🎉` };
+  if (f.kind === "turn-top") return { route: `/${pid}/found`, text: "Everything is done ✓: just <b>turn the grey top</b> until it lines up." };
+  return { route: `/${pid}/${f.stage}`, text: MEGA_TEXT[f.stage] ?? "" };
 }
 
 // ---------- Square-1 (Round 13): cube shape only ----------

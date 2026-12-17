@@ -1,3 +1,4 @@
+import { APP_ID } from "../app";
 // "Show me your puzzle" for puzzles that aren't cubes (Round 12; Dan: "I
 // meant to be able to take the pic"). The same screens as the cube scans —
 // an outline with dots over the live picture, auto-capture when the dots
@@ -42,12 +43,20 @@ export interface ScanDef {
   palette: Record<string, string> | ((r: ReadingX) => Record<string, string>);
   /** the step to go to, and what to say about it */
   step(r: ReadingX, scans: ScansX, fixed: Record<number, string>): { route: string; text: string; extra?: string };
+  /** v6.6 (Dan: "just take a picture of the last side and fill in the rest"): the quick scan, the default where there is one */
+  last?: Pick<ScanDef, "slots" | "slotName" | "layout" | "index" | "ask" | "read" | "palette" | "step"> & { lead: string; button: string };
 }
 
 let D: ScanDef;
+let base: ScanDef;
+/** which scan was chosen for each puzzle this visit: the last side only, or all of it */
+const chosen: Record<string, "last" | "all"> = {};
+const modeOf = (def: ScanDef) => (def.last ? chosen[def.pid] ?? store.getReadSq(def.pid)?.mode ?? "last" : "all");
+function choose(m: "last" | "all") { chosen[base.pid] = m; D = m === "last" && base.last ? { ...base, ...base.last } : base; }
+const mode = () => (D !== base ? "last" : "all");
 /** Colours to draw each colour name in (megaminx: as the camera saw each side's middle). */
 const pal = (r: ReadingX) => (typeof D.palette === "function" ? D.palette(r) : D.palette);
-export function use(def: ScanDef) { D = def; }
+export function use(def: ScanDef) { base = def; D = def; choose(modeOf(def)); }
 const getRead = () => store.getReadSq(D.pid);
 const setRead = (r: store.SavedRead2 | null) => store.setReadSq(D.pid, r);
 
@@ -58,11 +67,13 @@ let editing = false;
 export function readStartX(header: Header, solvedPic: string): string {
   const last = getRead();
   const again = last ? `<a class="row small" href="#/${D.pid}/check"><span>See what the app read last time<small>${esc(new Date(last.at).toLocaleString([], { weekday: "short", hour: "2-digit", minute: "2-digit" }))}</small></span></a>` : "";
+  const L = base.last;
   return `${header(D.noun[0].toUpperCase() + D.noun.slice(1), groupRoute(D.pid))}<main>
     <div class="hero">${solvedPic}
-      <p class="lead">Show me each side of your ${esc(D.noun)}, one at a time, and I'll show you the next step.</p>
-      <a class="btn big" href="#/${D.pid}/scan/new">📷 Show me your ${esc(D.noun)}</a>
+      <p class="lead">${L ? L.lead : `Show me each side of your ${esc(D.noun)}, one at a time, and I'll show you the next step.`}</p>
+      <a class="btn big" href="#/${D.pid}/scan/new">📷 ${L ? L.button : `Show me your ${esc(D.noun)}`}</a>
     </div>
+    ${L ? `<a class="row" href="#/${D.pid}/scan/all"><span>Scan the whole ${esc(D.noun)}<small>every side, one at a time: when more than the last side is left</small></span></a>` : ""}
     <a class="row" href="#/${D.pid}/pick"><span>Pick it myself from pictures<small>if the camera doesn't work</small></span></a>
     ${again}</main>`;
 }
@@ -84,7 +95,7 @@ function guideSvg(L: Layout): string {
 }
 
 export function scanScreenX(header: Header, arg?: string): string {
-  if (arg === "new") { scans = {}; redo = null; }
+  if (arg === "new" || arg === "all") { scans = {}; redo = null; choose(arg === "all" ? "all" : "last"); }
   else if (arg && D.slots.includes(arg)) {
     const saved = getRead();
     if (saved) { scans = fromSaved(saved); redo = arg; }
@@ -219,7 +230,7 @@ function finish() {
   stopCamera();
   if (D.slots.some((s) => !scans[s])) return;
   const prev = getRead();
-  setRead({ v: 1, at: redo && prev ? prev.at : Date.now(), scans: Object.fromEntries(D.slots.map((s) => [s, scans[s]])) as store.SavedRead2["scans"], fixed: {} });
+  setRead({ v: 1, at: redo && prev ? prev.at : Date.now(), scans: Object.fromEntries(D.slots.map((s) => [s, scans[s]])) as store.SavedRead2["scans"], fixed: {}, mode: mode() });
   redo = null;
   editing = false;
   location.hash = `#/${D.pid}/check`;
@@ -265,6 +276,7 @@ export function checkScreenX(header: Header): string {
   const rows = D.slots.map((slot) => {
     const sc = saved.scans[slot];
     const again = r.rescan.includes(slot) ? `<a class="chip small" href="#/${D.pid}/scan/${slot}">Scan this side again</a>` : "";
+    if (D.slots.length === 1) return `<div class="side-one">${sc?.jpeg ? `<img src="${sc.jpeg}" alt="What the camera saw">` : ""}${faceSvg(r, slot, 340)}<div class="side-name">${again}</div></div>`;
     return `<div class="side-row">${sc?.jpeg ? `<img src="${sc.jpeg}" alt="What the camera saw">` : `<span class="nopic"></span>`}${faceSvg(r, slot)}<div class="side-name"><b>${esc(D.slotName[slot])}</b>${again}</div></div>`;
   }).join("");
   const blocked = r.problem === "unreadable";
@@ -275,7 +287,7 @@ export function checkScreenX(header: Header): string {
     <div class="actions">
       <button type="button" class="btn big" data-yesx ${blocked ? "disabled" : ""}>${blocked ? "Fix the red rings first" : `Yes, that's my ${esc(D.noun)}`}</button>
       <button type="button" class="chip" data-editx aria-pressed="${editing}">${editing ? "Done fixing" : "Fix a colour"}${fixedN ? ` (${fixedN} fixed)` : ""}</button>
-      <a class="chip" href="#/${D.pid}/scan/new">Scan it all again</a>
+      <a class="chip" href="#/${D.pid}/scan/${mode() === "last" ? "new" : "all"}">${mode() === "last" ? "Take the photo again" : "Scan it all again"}</a>
     </div>
     <p class="small-links"><button type="button" class="linkish" data-sharex>Send what the app saw</button> · <a href="#/${D.pid}/pick">Pick it myself</a></p>
   </main>`;
@@ -319,7 +331,7 @@ export async function shareReadingX(version: string) {
   if (!saved) return;
   const r = currentReading();
   const json = JSON.stringify({
-    app: "where-was-i", version, kind: `face-scan-${D.pid}`, ...saved,
+    app: APP_ID, version, kind: `face-scan-${D.pid}`, ...saved,
     photos: D.slots.map((s) => saved.scans[s]?.jpeg ?? ""), photoNames: D.slots,
     shown: r?.shown, problem: r?.problem, doubtful: r?.doubtful,
     stuck: auto.stuckFor(D.pid), screen: [innerWidth, innerHeight], agent: navigator.userAgent,

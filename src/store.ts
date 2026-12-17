@@ -91,7 +91,7 @@ export const getLiveView = () => get<"3d" | "flat" | "hidden">("liveview", "3d")
 export const setLiveView = (v: "3d" | "flat" | "hidden") => set("liveview", v);
 
 /** The last 2x2 face scan (Round 5): five sides by order shown, and Dan's colour fixes (sticker 0–19). */
-export interface SavedRead2 { v: 1; at: number; scans: Record<string, SavedScan>; fixed: Record<number, string> }
+export interface SavedRead2 { v: 1; at: number; scans: Record<string, SavedScan>; fixed: Record<number, string>; /** v6.6: "last" = only the last side was shown */ mode?: "last" | "all" }
 /** The last face scan of a 2x2 or 4x4 ("read.2x2", "read.4x4"). */
 export const getReadSq = (pid: string) => { const r = get<SavedRead2 | null>(`read.${pid}`, null); return r && r.v === 1 ? r : null; };
 export const setReadSq = (pid: string, r: SavedRead2 | null) => set(`read.${pid}`, r);

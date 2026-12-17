@@ -208,7 +208,9 @@ export function findShape(img: Img, L: Layout, prev?: Place): ShapeRead {
   coarse.sort((x, y) => x.score - y.score);
   // small stickers (a pyraminx's) make the score bumpy: polish the best few, not just one
   let best = coarse[0];
-  for (const start of coarse.slice(0, many ? 10 : 6)) { const r = polish(img, L, start, nom); if (r.score < best.score) best = r; }
+  // many small stickers: the score has dips one ring of stickers in or out, so also start from where the outline fits best
+  const starts = many ? [...new Set([...coarse.slice(0, 10), ...[...coarse].sort((x, y) => y.edge - x.edge || x.score - y.score).slice(0, 6)])] : coarse.slice(0, 6);
+  for (const start of starts) { const r = polish(img, L, start, nom); if (r.score < best.score) best = r; }
   return best;
 }
 

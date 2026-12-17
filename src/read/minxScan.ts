@@ -40,7 +40,7 @@ export interface CellM { face: string; orbit: string; i: number; fs: number[]; p
 interface FaceGeo { cells: CellM[]; outline: Pt[]; centre: Pt; nbAngle: Record<string, number> }
 
 const GEO = new Map<string, Map<string, FaceGeo>>();
-function faceGeo(puzzle: string): Map<string, FaceGeo> {
+export function faceGeo(puzzle: string): Map<string, FaceGeo> {
   if (GEO.has(puzzle)) return GEO.get(puzzle)!;
   const g = geoOf(puzzle), { piece } = facesOf(puzzle);
   const out = new Map<string, FaceGeo>();

@@ -3,7 +3,7 @@
 //   npm run phone -- --local only on this PC (127.0.0.1), for testing
 //
 // HTTPS needs a certificate the phone trusts. This makes a small private
-// certificate authority ("Where Was I dev CA") in .certs/ the first time,
+// certificate authority ("Cube Solver dev CA") in .certs/ the first time,
 // and a server certificate for this PC's Wi-Fi address(es). Install the CA
 // once on each device (instructions at http://<pc-address>:5080/). Without it
 // the page still opens after a warning, but offline mode and "install" may not
@@ -50,7 +50,7 @@ if (existsSync(file("ca.crt"))) {
 } else {
   console.log("Making a private certificate authority (once)…");
   const kp = pki.rsa.generateKeyPair(2048);
-  const name = [{ name: "commonName", value: "Where Was I dev CA (" + hostname() + ")" }, { name: "organizationName", value: "Where Was I (local only)" }];
+  const name = [{ name: "commonName", value: "Cube Solver dev CA (" + hostname() + ")" }, { name: "organizationName", value: "Cube Solver (local only)" }];
   caCert = newCert(name, name, kp.privateKey, kp.publicKey, 3650, [
     { name: "basicConstraints", cA: true, critical: true },
     { name: "keyUsage", keyCertSign: true, cRLSign: true, critical: true },
@@ -125,22 +125,22 @@ createServer((req, res) => {
   // link to the app on the same address the setup page was opened on (home Wi-Fi or Tailscale)
   const asked = String(req.headers.host ?? "").replace(/:\d+$/, "");
   const appUrl = `https://${ips.includes(asked) ? asked : shown[0]}:${HTTPS_PORT}/`;
-  if (req.url?.startsWith("/where-was-i-ca.crt")) {
-    res.writeHead(200, { "Content-Type": "application/x-x509-ca-cert", "Content-Disposition": "attachment; filename=where-was-i-ca.crt" });
+  if (req.url?.startsWith("/cube-solver-ca.crt")) {
+    res.writeHead(200, { "Content-Type": "application/x-x509-ca-cert", "Content-Disposition": "attachment; filename=cube-solver-ca.crt" });
     return res.end(caPem);
   }
   res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
   res.end(`<!doctype html><meta name=viewport content="width=device-width,initial-scale=1"><title>Set up</title>
 <body style="font-family:system-ui;max-width:560px;margin:auto;padding:16px;line-height:1.5">
-<h2>Where Was I — phone setup (once per device)</h2>
-<p><a href="/where-was-i-ca.crt" style="font-size:20px">1. Download the certificate</a></p>
-<h3>Android</h3><ol><li>Settings → Security (or "Security &amp; privacy") → More / Encryption &amp; credentials → Install a certificate → <b>CA certificate</b> → Install anyway → pick <i>where-was-i-ca.crt</i> from Downloads.</li></ol>
-<h3>iPad</h3><ol><li>Open this page in <b>Safari</b>, tap the link above → Allow.</li><li>Settings → <b>Profile Downloaded</b> → Install.</li><li>Settings → General → About → <b>Certificate Trust Settings</b> → turn on "Where Was I dev CA".</li></ol>
+<h2>Cube Solver — phone setup (once per device)</h2>
+<p><a href="/cube-solver-ca.crt" style="font-size:20px">1. Download the certificate</a></p>
+<h3>Android</h3><ol><li>Settings → Security (or "Security &amp; privacy") → More / Encryption &amp; credentials → Install a certificate → <b>CA certificate</b> → Install anyway → pick <i>cube-solver-ca.crt</i> from Downloads.</li></ol>
+<h3>iPad</h3><ol><li>Open this page in <b>Safari</b>, tap the link above → Allow.</li><li>Settings → <b>Profile Downloaded</b> → Install.</li><li>Settings → General → About → <b>Certificate Trust Settings</b> → turn on "Cube Solver dev CA".</li></ol>
 <p><a href="${appUrl}" style="font-size:20px">2. Open the app: ${appUrl}</a></p>
 <p>Then add it to the home screen (Android: ⋮ → Install app / Add to Home screen; iPad: Share → Add to Home Screen).</p></body>`);
 }).listen(HELP_PORT, host);
 
-console.log(`\nWhere Was I is running (stop with Ctrl+C).\n`);
+console.log(`\nCube Solver is running (stop with Ctrl+C).\n`);
 for (const ip of shown) console.log(`  App:   https://${ip}:${HTTPS_PORT}/`);
 console.log(`  Setup: http://${shown[0]}:${HELP_PORT}/   ← open this first on the phone/iPad\n`);
 if (!local) qrcode.generate(`http://${shown[0]}:${HELP_PORT}/`, { small: true });

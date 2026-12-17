@@ -12,7 +12,8 @@ import { cellsPerSide, findStepMega, findStepMinxN, layoutM, SLOT_IDS, truthM } 
 import { findPuzzle } from "../src/data";
 import { applyAlgS, caseStateS } from "../src/cube/skewb";
 import { LAYOUT_K, readSkewb, SLOTS_K, truthK } from "../src/read/skewbScan";
-import { skewbDef } from "../src/ui/scanDefs";
+import { minxDef, skewbDef } from "../src/ui/scanDefs";
+import { geoLast, heldM, megaAlgOn, readMinxLast, truthLast } from "../src/read/minxLast";
 import { caseStateSq1 } from "../src/cube/sq1";
 import { cellCountSq, findStepSq1, firstIndexSq, layoutSq, SLOTS_SQ, truthSq } from "../src/read/sq1Scan";
 import { renderShape as tidy } from "../src/read/synthshape";
@@ -25,6 +26,8 @@ const args = process.argv.slice(2).filter((a) => a !== "--");
 const dir = args[0] ?? "test-photos/scan-video";
 const scene = (args[1] ?? "normal") as Scene;
 const pid = args[2] ?? "pyraminx";
+// LAST=1 (v6.6): only the last side, one photo (the megaminx family)
+const lastOnly = process.env.LAST === "1";
 mkdirSync(dir, { recursive: true });
 const R = rng(2027);
 // scene "hand" (v6.2): held in a shaky hand in front of a messy room, every frame different
@@ -37,7 +40,14 @@ const renderShape = (L: Layout, cols: RGB[], r: () => number, o: { scene: Scene 
 };
 const PLASTIC: Record<Side, RGB> = { F: [40, 170, 70], L: [222, 40, 40], R: [30, 90, 200], D: [240, 210, 20] };
 let expected: string, sides: Img[];
-if (pid === "megaminx") {
+if (lastOnly) {
+  // the grey side: edges to swap round (Dan's case), any way round
+  const pz = findPuzzle(pid)!, P = pz.twisty, s = applyAlgM(heldM(P), megaAlgOn(P, "R2 U2 R2' U R2 U2 R2' U"), P), t = truthLast(P, s), G = geoLast(P);
+  const pal: RGB[] = [[128, 128, 132], [235, 200, 20], [200, 30, 40], [30, 80, 200], [40, 160, 70], [245, 120, 20]];
+  const col = (f: string) => pal[G.faces.indexOf(f)];
+  expected = minxDef(pz).last!.step(readMinxLast(P, t.map(col)), {}, {}).route;
+  sides = [renderShape(G.layout, t.map(col), R, { scene })];
+} else if (pid === "megaminx") {
   // the 2nd-layer edges step, turned over with the third lower side in front
   const m = applyAlgM(caseStateM("FR' DR' R' DR FR", "megaminx"), "U", "megaminx"), t = truthM("megaminx", m, 2), C = cellsPerSide("megaminx");
   const f = findStepMega(m);
@@ -95,6 +105,6 @@ for (const img of frames) {
     }
   parts.push(Buffer.from("FRAME\n"), Y, U, V);
 }
-writeFileSync(join(dir, `${pid}-${scene}.y4m`), Buffer.concat(parts));
+writeFileSync(join(dir, `${pid}-${lastOnly ? "last-" : ""}${scene}.y4m`), Buffer.concat(parts));
 writeFileSync(join(dir, `expected-${pid}.txt`), expected + "\n");
-console.log(`wrote ${pid}-${scene}.y4m (${frames.length} frames), expected ${expected}`);
+console.log(`wrote ${pid}-${lastOnly ? "last-" : ""}${scene}.y4m (${frames.length} frames), expected ${expected}`);

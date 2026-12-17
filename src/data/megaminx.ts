@@ -125,6 +125,9 @@ export const megaminx: Puzzle = {
       "Swap the grey edges round until each matches its side.",
       ["Corners don't matter yet.", "If no picture fits, do either one and look again."],
       [
+        // Dan's own (2026-12-17, from memory "R2 U2 R2' U R2 U2'"; the clean one is this, checked on cubing.js's megaminx): the case the app was missing
+        { id: "ge-apart", label: "Grey edges · Three round, two done ones apart", hint: "Two edges are already right but not next to each other: hold them at the front and the back right. The other three (left, right and back left) go round.", algs: ["R2 U2 R2' U R2 U2 R2'"] },
+        { id: "ge-apart-back", label: "Grey edges · Three round, apart, other way", hint: "Same hold, the two right ones at the front and the back right; the three go round the other way.", algs: ["R2 U2' R2' U' R2 U2' R2'"] },
         { id: "ge-sune", label: "Grey edges · Three round (Sune)", hint: "Three edges go round: right, back right and back left. Hold the two that are already right at the front and left.", algs: ["R U R' U R U2' R'"] },
         { id: "ge-antisune", label: "Grey edges · Three round, other way (Anti-Sune)", hint: "The same three go round the other way. Hold the two that are already right at the front and left.", algs: ["R U2 R' U' R U' R'"] },
       ]),

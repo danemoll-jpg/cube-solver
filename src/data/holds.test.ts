@@ -264,6 +264,8 @@ const MEGA: Rule<MF>[] = [
   [/aren't grey on top: hold them at the front and (right|back right)/, (m, f) => eq(f.notGrey, ["F", m[1] === "right" ? "R" : "BR"])],
   [/Only one edge shows grey on top: hold it at the back left/, (_, f) => eq(f.notGrey, ["F", "R", "L", "BR"])],
   [/Three edges go round: right, back right and back left/, (_, f) => eq(f.wrongTop("EDGES"), ["R", "BR", "BL"])],
+  [/hold them at the front and the back right|the two right ones at the front and the back right/, (_, f) => eq(f.wrongTop("EDGES"), ["L", "R", "BL"])],
+  [/The other three \(left, right and back left\) go round/, (_, f) => eq(f.wrongTop("EDGES"), ["L", "R", "BL"])],
   [/Hold the two that are already right at the front and left/, (_, f) => eq(f.wrongTop("EDGES"), ["R", "BR", "BL"])],
   [/Three corners go round: front right, right back and the one at the very back/, (_, f) => eq(f.wrongTop("CORNERS"), ["F,R", "BR,R", "BL,BR"])],
   [/Grey facing (right|front)/, (m, f) => onFace(f.places.find((p) => p.orbit === "CORNERS" && isAt(p.at, "U", "F", "R"))!.at, "U") === (m[1] === "right" ? "R" : "F")],

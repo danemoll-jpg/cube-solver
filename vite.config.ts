@@ -11,8 +11,8 @@ export default defineConfig({
       registerType: "autoUpdate",
       includeAssets: ["apple-touch-icon.png"],
       manifest: {
-        name: "Where Was I — cube reminder",
-        short_name: "Where Was I",
+        name: "Cube Solver",
+        short_name: "Cube Solver",
         description: "Shows the next step of your puzzle solve when you've forgotten it.",
         start_url: "./",
         scope: "./",

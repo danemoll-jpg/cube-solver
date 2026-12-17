@@ -1,4 +1,4 @@
-# Project Context & Rules — Cube stuck-point reminder
+# Project Context & Rules — Cube Solver (was "Where Was I"; renamed by Dan 2026-12-17, `src/app.ts`)
 
 ## Tech Stack
 - Phone-first installable web app (PWA): Vite + TypeScript, no backend.
@@ -93,6 +93,10 @@
   Gigaminx/Teraminx/Master+Elite Kilominx (v5.8): same reader, white on top, step by
   `findStepMinxN`; `src/read/scanMN.test.ts`; each photo's exposure fitted (white vs grey);
   Layout.px = bigger picture for many stickers; `CHECK_SECS=150 npm run scan:check …` (slow lock-on).
+  **Grey side in one photo (v6.6, the default for the megaminx family; Dan: "just take a picture of the last side"):**
+  `src/read/minxLast.ts` (top view built from the net, neighbours squashed by 0.447; rest assumed done, red rings if not;
+  `ScanDef.last` = the quick scan, `scan/all` = every side), `scanML.test.ts`; video: `LAST=1 npx vite-node scripts/make-shape-video.ts … megaminx`
+  then `npm run scan:check -- test-photos/scan-video/megaminx-last-normal.y4m`. Bigger minxes: weaker in dim light/glare.
   Square-1 (v5.9, `src/read/sq1Scan.ts`): cube shape only, 6 photos (top, 4 sides, bottom), hold
   fitted (4 ways) by the middle layer's fixed left half; `src/read/scanSq.test.ts`. Square-2 deferred.
 - Skewb (v6.4, `src/data/skewb.ts`, sim `src/cube/skewb.ts`, pictures `drawS.ts`): corner letters as cubing.js: F UL UR U = top front
