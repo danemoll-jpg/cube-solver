@@ -97,6 +97,9 @@
   `src/read/minxLast.ts` (top view built from the net, neighbours squashed by 0.447; rest assumed done, red rings if not;
   `ScanDef.last` = the quick scan, `scan/all` = every side), `scanML.test.ts`; video: `LAST=1 npx vite-node scripts/make-shape-video.ts … megaminx`
   then `npm run scan:check -- test-photos/scan-video/megaminx-last-normal.y4m`. Bigger minxes: weaker in dim light/glare.
+  **3x3 / 2x2 last layer in three photos (v6.7, the default):** `src/read/cubeLast.ts` (top, front, a quarter left; all
+  62,208 / 648 real last layers × 4 holds scored; lower rows must match or "not done"), `cubeLastDef` in `scanDefs.ts`, routes
+  `#/3x3/last/scan|check|found` (`main.ts`), `scanCL.test.ts`; video `LAST=1 … make-shape-video.ts … 3x3` → `3x3-last-normal.y4m`.
   Square-1 (v5.9, `src/read/sq1Scan.ts`): cube shape only, 6 photos (top, 4 sides, bottom), hold
   fitted (4 ways) by the middle layer's fixed left half; `src/read/scanSq.test.ts`. Square-2 deferred.
 - Skewb (v6.4, `src/data/skewb.ts`, sim `src/cube/skewb.ts`, pictures `drawS.ts`): corner letters as cubing.js: F UL UR U = top front

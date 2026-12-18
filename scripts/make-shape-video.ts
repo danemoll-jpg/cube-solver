@@ -12,7 +12,9 @@ import { cellsPerSide, findStepMega, findStepMinxN, layoutM, SLOT_IDS, truthM } 
 import { findPuzzle } from "../src/data";
 import { applyAlgS, caseStateS } from "../src/cube/skewb";
 import { LAYOUT_K, readSkewb, SLOTS_K, truthK } from "../src/read/skewbScan";
-import { minxDef, skewbDef } from "../src/ui/scanDefs";
+import { cubeLastDef, minxDef, skewbDef } from "../src/ui/scanDefs";
+import { applyAlg, solved } from "../src/cube/sim";
+import { layoutL, readLast, SLOTS_L, truthL } from "../src/read/cubeLast";
 import { geoLast, heldM, megaAlgOn, readMinxLast, truthLast } from "../src/read/minxLast";
 import { caseStateSq1 } from "../src/cube/sq1";
 import { cellCountSq, findStepSq1, firstIndexSq, layoutSq, SLOTS_SQ, truthSq } from "../src/read/sq1Scan";
@@ -40,7 +42,13 @@ const renderShape = (L: Layout, cols: RGB[], r: () => number, o: { scene: Scene 
 };
 const PLASTIC: Record<Side, RGB> = { F: [40, 170, 70], L: [222, 40, 40], R: [30, 90, 200], D: [240, 210, 20] };
 let expected: string, sides: Img[];
-if (lastOnly) {
+if (lastOnly && (pid === "3x3" || pid === "2x2")) {
+  // a last layer held with the orange side in front: 3x3 a T-perm case after a Sune, 2x2 a Sune
+  const n = pid === "3x3" ? 3 : 2, s = applyAlg(solved(), n === 3 ? "R U R' U R U2' R' U R U R' U' R' F R2 U' R' U' R U R' F'" : "R U2 R' U' R U' R'"), t = truthL(s, n, 1), N = n * n;
+  const P: Record<string, RGB> = { Y: [238, 205, 12], W: [238, 238, 232], G: [55, 165, 60], B: [35, 95, 150], O: [255, 112, 25], R: [228, 52, 38] };
+  expected = cubeLastDef(n).step(readLast(n, Object.fromEntries(SLOTS_L.map((sl, k) => [sl, { samples: t.slice(k * N, k * N + N).map((c) => P[c]) }]))), {}, {}).route;
+  sides = SLOTS_L.map((_, k) => renderShape(layoutL(n), t.slice(k * N, k * N + N).map((c) => P[c]), R, { scene }));
+} else if (lastOnly) {
   // the grey side: edges to swap round (Dan's case), any way round
   const pz = findPuzzle(pid)!, P = pz.twisty, s = applyAlgM(heldM(P), megaAlgOn(P, "R2 U2 R2' U R2 U2 R2' U"), P), t = truthLast(P, s), G = geoLast(P);
   const pal: RGB[] = [[128, 128, 132], [235, 200, 20], [200, 30, 40], [30, 80, 200], [40, 160, 70], [245, 120, 20]];
@@ -106,5 +114,5 @@ for (const img of frames) {
   parts.push(Buffer.from("FRAME\n"), Y, U, V);
 }
 writeFileSync(join(dir, `${pid}-${lastOnly ? "last-" : ""}${scene}.y4m`), Buffer.concat(parts));
-writeFileSync(join(dir, `expected-${pid}.txt`), expected + "\n");
+writeFileSync(join(dir, `expected-${pid}${lastOnly && pid.includes("x") ? "-last" : ""}.txt`), expected + "\n");
 console.log(`wrote ${pid}-${lastOnly ? "last-" : ""}${scene}.y4m (${frames.length} frames), expected ${expected}`);

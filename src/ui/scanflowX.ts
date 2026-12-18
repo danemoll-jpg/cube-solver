@@ -28,6 +28,8 @@ export interface ReadingX {
   rescan: string[];
   conflicts?: number[];
 }
+/** The step a scan leads to, with the note on it (and, for the cubes, the first turn of the top). */
+export type StepX = { route: string; text: string; extra?: string } & Pick<store.Found, "turns" | "pics">;
 export interface ScanDef {
   pid: string;
   /** "pyraminx": used in sentences */
@@ -42,7 +44,7 @@ export interface ScanDef {
   /** colour name → CSS colour; the order is the tap-to-change order */
   palette: Record<string, string> | ((r: ReadingX) => Record<string, string>);
   /** the step to go to, and what to say about it */
-  step(r: ReadingX, scans: ScansX, fixed: Record<number, string>): { route: string; text: string; extra?: string };
+  step(r: ReadingX, scans: ScansX, fixed: Record<number, string>): StepX;
   /** v6.6 (Dan: "just take a picture of the last side and fill in the rest"): the quick scan, the default where there is one */
   last?: Pick<ScanDef, "slots" | "slotName" | "layout" | "index" | "ask" | "read" | "palette" | "step"> & { lead: string; button: string };
 }
@@ -311,10 +313,10 @@ export function onYesX(): string {
   const r = currentReading();
   if (!saved || !r) return `/${D.pid}/scan/new`;
   if (r.problem === "unreadable") return `/${D.pid}/check`;
-  let f: { route: string; text: string; extra?: string };
+  let f: StepX;
   try { f = D.step(r, fromSaved(saved), saved.fixed); }
   catch { f = { route: `/${D.pid}/found`, text: "I couldn't work out the step from these colours. Check them again, or pick it yourself from pictures." }; }
-  store.setFound({ route: f.route, text: f.text, extra: f.extra, at: Date.now() });
+  store.setFound({ ...f, at: Date.now() });
   return f.route;
 }
 
@@ -337,6 +339,6 @@ export async function shareReadingX(version: string) {
     stuck: auto.stuckFor(D.pid), screen: [innerWidth, innerHeight], agent: navigator.userAgent,
   }, null, 1);
   const btn = document.querySelector<HTMLElement>("[data-sharex]");
-  const how = await sendReport(json, `scan-${D.pid}-${new Date(saved.at).toISOString().slice(0, 16).replace(/[:T]/g, "-")}.json`, `What the cube app saw (${D.pid})`);
+  const how = await sendReport(json, `scan-${D.pid.replace("/", "-")}-${new Date(saved.at).toISOString().slice(0, 16).replace(/[:T]/g, "-")}.json`, `What the cube app saw (${D.pid})`);
   if (btn && how === "pc") btn.textContent = "Sent to your PC ✓";
 }

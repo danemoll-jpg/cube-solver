@@ -53,9 +53,12 @@ export function readStart2(header: Header, solvedPic: string): string {
   const again = last ? `<a class="row small" href="#/${P.pid}/check"><span>See what the app read last time<small>${esc(new Date(last.at).toLocaleString([], { weekday: "short", hour: "2-digit", minute: "2-digit" }))}</small></span></a>` : "";
   return `${header(`${P.pid} cube`, groupRoute(P.pid))}<main>
     <div class="hero">${solvedPic}
-      <p class="lead">Show me each side of your ${P.pid}, one at a time, and I'll show you the next step.</p>
-      <a class="btn big" href="#/${P.pid}/scan/new">📷 Show me your cube</a>
+      ${P.N === 2 ? `<p class="lead">Show me the <b>yellow top</b> and two sides (three photos) and I'll show you the next step. I take the white layer as done.</p>
+      <a class="btn big" href="#/2x2/last/scan/new">📷 Show me the top</a>
     </div>
+    <a class="row" href="#/2x2/scan/new"><span>Scan the whole cube<small>every side, one at a time: when the white layer isn't done</small></span></a>` : `<p class="lead">Show me each side of your ${P.pid}, one at a time, and I'll show you the next step.</p>
+      <a class="btn big" href="#/${P.pid}/scan/new">📷 Show me your cube</a>
+    </div>`}
     <a class="row" href="#/${P.pid}/pick"><span>Pick it myself from pictures<small>if the camera doesn't work</small></span></a>
     ${again}</main>`;
 }

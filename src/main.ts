@@ -13,7 +13,7 @@ import * as flow from "./ui/scanflow";
 import * as smart from "./ui/smart";
 import * as flow2 from "./ui/scanflow2";
 import * as flowX from "./ui/scanflowX";
-import { minxDef, pyraDef, skewbDef, sq1Def } from "./ui/scanDefs";
+import { cubeLastDef, minxDef, pyraDef, skewbDef, sq1Def } from "./ui/scanDefs";
 import { screenSq1Map } from "./ui/sq1map";
 import { sendStuck } from "./ui/autoshot";
 import { chunkLine, chunksHtml } from "./ui/chunks";
@@ -41,7 +41,7 @@ const SHAPED: Record<string, () => flowX.ScanDef> = {
 
 registerSW({ immediate: true });
 /** Shown on the home screen; bump it with every build Dan should check. */
-const VERSION = "6.6";
+const VERSION = "6.7";
 
 const app = document.getElementById("app")!;
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
@@ -115,7 +115,7 @@ function home() {
   ).join("");
   const later = LATER.map((l) => `<div class="tile off" aria-disabled="true">${laterIcon(l.icon)}<span>${esc(l.name)}</span><small>later</small></div>`).join("");
   return `${header(APP_NAME)}
-    <main><p class="lead">Which kind of puzzle are you solving?</p><div class="tiles">${groups}${later}</div><p class="version">Version ${VERSION} — new: one photo of the grey side for the megaminxes, Home button</p></main>`;
+    <main><p class="lead">Which kind of puzzle are you solving?</p><div class="tiles">${groups}${later}</div><p class="version">Version ${VERSION} — new: 3x3 and 2x2 from three photos of the top</p></main>`;
 }
 
 function groupScreen(id: string) {
@@ -259,7 +259,10 @@ function render() {
   const scan2 = sq && sid === "scan";
   const shaped = !!p && !!SHAPED[p.id];
   if (shaped) flowX.use(SHAPED[p!.id]());
-  const scanX = shaped && sid === "scan";
+  // v6.7: the cubes' last layer from three photos, on the shared shape screens (#/3x3/last/scan …)
+  const lastCube = !!p && (p.id === "3x3" || p.id === "2x2") && sid === "last";
+  if (lastCube) flowX.use(cubeLastDef(p!.id === "3x3" ? 3 : 2));
+  const scanX = (shaped && sid === "scan") || (lastCube && kind === "scan");
   if (!scanX) flowX.stopLoopX();
   if (!scan) flow.stopLoop();
   if (!scan2) flow2.stopLoop2();
@@ -269,6 +272,13 @@ function render() {
   let html: string;
   if (pid === "g") html = groupScreen(sid ?? "");
   else if (!p) html = home();
+  else if (lastCube && kind === "scan") {
+    html = flowX.scanScreenX(header, id);
+    if (id === "new") history.replaceState(null, "", `#/${p.id}/last/scan`);
+  }
+  else if (lastCube && kind === "check") html = flowX.checkScreenX(header);
+  else if (lastCube && kind === "found") html = flowX.foundScreenX(header);
+  else if (lastCube) { location.replace(`#/${p.id}${kind === "pick" ? "/pick" : ""}`); return; }
   else if (p.id === "3x3" && !sid) html = flow.readStart(header, isoSvg(solved(), 3, "full", "top", 120), smart.startButton());
   else if (scan) {
     html = flow.scanScreen(header, kind);

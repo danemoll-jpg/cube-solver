@@ -11,6 +11,12 @@ import { applyAlgS } from "../cube/skewb";
 import { skewb } from "../data/skewb";
 import { findStepK, LAYOUT_K, readSkewb, SLOTS_K, type FoundK, type ReadingK, type ScansK, type SlotK } from "../read/skewbScan";
 import type { ScanDef } from "./scanflowX";
+import * as store from "../store";
+import { layoutL, readLast, SLOTS_L, type ReadingL as ReadingL3, type SlotL } from "../read/cubeLast";
+import { findStep, routeFor } from "../read/stage";
+import { findStep2, routeFor2 } from "../read/stage2";
+import { noteFor } from "./scanflow";
+import { noteFor2 } from "./scanflow2";
 import { findStepSq1, firstIndexSq, layoutSq, readSq1, SLOTS_SQ, type ColSq, type ReadingSq, type ScansSq, type SlotSq } from "../read/sq1Scan";
 import { findStepLast, geoLast, readMinxLast, type ReadingL } from "../read/minxLast";
 import { cellsPerSide, findStepMega, findStepMinxN, layoutM, readMinx, SLOT_IDS, type ReadingM, type ScansM } from "../read/minxScan";
@@ -202,5 +208,33 @@ export function skewbDef(p: Puzzle): ScanDef {
     read: (scans, fixed) => readSkewb(scans as ScansK, fixed as Record<number, ColSq>),
     palette: { Y: COLOURS.U, W: COLOURS.D, R: COLOURS.L, O: COLOURS.R, B: COLOURS.B, G: COLOURS.F },
     step: (r) => { const s = (r as ReadingK).state; return skewbNote(findStepK(s), s); },
+  };
+}
+
+// ---------- 3x3 and 2x2: the last layer from three photos (v6.7) ----------
+const CUBE_ASK = (n: 2 | 3): Record<string, string> => ({
+  top: `Hold the cube <b>yellow on top</b>${n === 2 ? " (white layer underneath)" : ""} and look straight down on it, with any side facing you at the <b>bottom</b> of the picture.`,
+  front: "Now show me the <b>side facing you</b>, straight on, yellow still on top.",
+  right: "Turn the whole cube <b>a quarter turn to the left</b> (yellow still on top). Show me the side facing you.",
+});
+export function cubeLastDef(n: 2 | 3): ScanDef {
+  const pid = n === 3 ? "3x3" : "2x2", asks = CUBE_ASK(n), N = n * n;
+  return {
+    pid: `${pid}/last`, noun: "cube", slots: [...SLOTS_L],
+    slotName: { top: "Top", front: "Side facing you", right: "Next side (a quarter to the left)" },
+    layout: () => layoutL(n), index: (slot, k) => SLOTS_L.indexOf(slot as SlotL) * N + k,
+    ask: (slot, redo) => (redo ? `Hold it the same way as before for this side. ${asks[slot]}` : asks[slot]),
+    read: (scans, fixed) => readLast(n, scans, fixed as Record<number, ColSq>),
+    palette: { Y: COLOURS.U, G: COLOURS.F, O: COLOURS.R, B: COLOURS.B, R: COLOURS.L, W: COLOURS.D },
+    step: (r) => {
+      const R = r as ReadingL3;
+      if (R.below.length) return { route: `/${pid}/last/found`, text: `Not everything under the top is done (the red rings), so these photos aren't enough. <a href="#/${pid}/scan/new">Scan the whole cube</a>, or pick your step from pictures.` };
+      if (n === 3) {
+        const f = findStep(R.state, store.getMode("3x3"));
+        return { route: ["solved", "turn-top", "f2l-stuck"].includes(f.kind) ? "/3x3/found" : routeFor(f), ...noteFor(f, R.state) };
+      }
+      const f = findStep2(R.state);
+      return { route: routeFor2(f), ...noteFor2(f, R.state) };
+    },
   };
 }

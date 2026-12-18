@@ -10,12 +10,14 @@ import { dirname, join, resolve } from "node:path";
 const video = resolve(process.argv[2] ?? "test-photos/scan-video/normal.y4m");
 const out = process.argv[3] ?? "shots-tmp/scan";
 mkdirSync(out, { recursive: true });
-const sq = video.match(/-(2x2|4x4)\.y4m$/)?.[1];
+// v6.7: the cubes' last layer from three photos: <3x3|2x2>-last-<scene>.y4m
+const lastCube = video.match(/[\\/](3x3|2x2)-last-[a-z-]+\.y4m$/)?.[1];
+const sq = lastCube ? undefined : video.match(/-(2x2|4x4)\.y4m$/)?.[1];
 // shaped scans (Round 12): <pid>-<scene>.y4m from make-shape-video.ts
-const shaped = video.match(/[\\/](pyraminx5?|megaminx|gigaminx|teraminx|[a-z]+kilominx|square1|square2|skewb)-[a-z-]+\.y4m$/)?.[1];
+const shaped = lastCube ? `${lastCube}/last` : video.match(/[\\/](pyraminx5?|megaminx|gigaminx|teraminx|[a-z]+kilominx|square1|square2|skewb)-[a-z-]+\.y4m$/)?.[1];
 const two = !!sq;
 const P = sq ?? shaped ?? "3x3";
-const expected = readFileSync(join(dirname(video), sq || shaped ? `expected-${P}.txt` : "expected.txt"), "utf8").trim();
+const expected = readFileSync(join(dirname(video), sq || shaped ? `expected-${P.replace("/", "-")}.txt` : "expected.txt"), "utf8").trim();
 const exe = ["C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe", "C:/Program Files/Microsoft/Edge/Application/msedge.exe"].find(existsSync);
 const base = process.env.BASE ?? "http://127.0.0.1:4173/";
 const browser = await chromium.launch({
@@ -27,7 +29,7 @@ const page = await ctx.newPage();
 const errors = [];
 page.on("pageerror", (e) => errors.push(String(e)));
 page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
-await page.goto(base + `#/${P}/scan/${shaped && !/-last-/.test(video) ? "all" : "new"}`); // shaped: the whole puzzle unless it's a last-side video (v6.6)
+await page.goto(base + `#/${P}/scan/${shaped && !/-last-/.test(video) ? "all" : "new"}`); // (the cubes' "last" pages have no "all") // shaped: the whole puzzle unless it's a last-side video (v6.6)
 const t0 = Date.now();
 let shot = 0;
 const says = new Set();

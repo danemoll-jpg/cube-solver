@@ -26,7 +26,7 @@ export interface Layout {
 /** Where the side is in the picture: middle, size of one side unit in pixels, tilt. */
 export interface Place { cx: number; cy: number; size: number; rot: number }
 export interface ShapeCell { rgb: RGB; spread: number; slope: number; kind: Kind }
-export interface ShapeRead { place: Place; cells: ShapeCell[]; score: number; /** share of the outline with a clear change across it (0–1) */ edge: number; /** share of the lines between stickers that can be seen (0–1) */ lines: number }
+export interface ShapeRead { place: Place; cells: ShapeCell[]; score: number; /** share of the outline with a clear change across it (0–1) */ edge: number; /** share of the lines between stickers that can be seen (0–1) */ lines: number; /** few big stickers (a 2x2's side): fewer lines to tell it from a room, so all of them must show */ few?: boolean }
 
 /** Analysis picture size (the middle square of the camera picture), as the cube scans. */
 export const SHAPE_SIZE = 200;
@@ -163,7 +163,7 @@ export function scorePlace(img: Img, L: Layout, pl: Place, nominal: Place): Shap
     s += (1 - dark / gaps.length) * GAP_WEIGHT;
   }
   s += 0.6 * (Math.abs(Math.log(pl.size / nominal.size)) + (Math.abs(pl.cx - nominal.cx) + Math.abs(pl.cy - nominal.cy)) / nominal.size + Math.abs(pl.rot) / 0.4);
-  return { place: pl, cells, score: s, edge: edgeShare, get lines() { return linesSeen(img, L, pl, cells); } };
+  return { place: pl, cells, score: s, edge: edgeShare, few: L.cells.length <= 4, get lines() { return linesSeen(img, L, pl, cells); } };
 }
 
 /** Best placement near the guide (and near last frame's, if any). */
@@ -225,7 +225,7 @@ export const MIN_SHAPE_LINES = 0.7;
 export interface JudgeShape { ok: boolean; clear: boolean; /** the side is there (it may be taken even with some stickers unsure, see auto.ts) */ found: boolean; same: boolean; say: string }
 export function judgeShape(r: ShapeRead, last?: RGB[], what = "one side of the puzzle", maxScore = MAX_SHAPE_SCORE): JudgeShape {
   const clear = r.cells.every((c) => c.kind !== "bad" && !isUnevenS(c));
-  if (r.score > maxScore || r.edge < MIN_SHAPE_EDGE || r.lines < MIN_SHAPE_LINES) return { ok: false, clear, found: false, same: false, say: `Fill the outline with ${what}.` };
+  if (r.score > maxScore || r.edge < MIN_SHAPE_EDGE || r.lines < (r.few ? 1 : MIN_SHAPE_LINES)) return { ok: false, clear, found: false, same: false, say: `Fill the outline with ${what}.` };
   if (sameSide(r.cells.map((c) => c.rgb), last, r.cells.map((c) => c.kind === "bad" || isUnevenS(c)))) return { ok: false, clear, found: false, same: true, say: "Got that side ✓ Now turn it as the words above say." };
   if (!clear) return { ok: false, clear, found: true, same: false, say: "Some stickers are hard to see (a shine, or too dark). Tilt it a little, or find more light." };
   return { ok: true, clear, found: true, same: false, say: "Hold still…" };

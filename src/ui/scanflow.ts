@@ -40,10 +40,11 @@ export function readStart(header: Header, solvedPic: string, smartButton = ""): 
   const again = last ? `<a class="row small" href="#/3x3/check"><span>See what the app read last time<small>${esc(when(last.at))}</small></span></a>` : "";
   return `${header("3x3 cube", groupRoute("3x3"))}<main>
     <div class="hero">${solvedPic}
-      <p class="lead">Show me each side of your cube, one at a time, and I'll show you the next step.</p>
-      <a class="btn big" href="#/3x3/scan/new">📷 Show me your cube</a>
+      <p class="lead">Show me the <b>yellow top</b> and two sides (three photos) and I'll show you the next step. I take everything under the top as done.</p>
+      <a class="btn big" href="#/3x3/last/scan/new">📷 Show me the top</a>
       ${smartButton}
     </div>
+    <a class="row" href="#/3x3/scan/new"><span>Scan the whole cube<small>every side, one at a time: when more than the top is left</small></span></a>
     <a class="row" href="#/3x3/pick"><span>Pick it myself from pictures<small>if the camera doesn't work</small></span></a>
     ${again}</main>`;
 }
