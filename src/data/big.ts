@@ -15,6 +15,27 @@ const flip = (k: number) => `${k}R2 B2 U2 ${k}L U2 ${k}R' U2 ${k}R U2 F2 ${k}R F
 /** Swaps the front-top and back-top edges at depth k (even cubes): pure, checked on 4x4 (k=2) and 6x6 (k=3). */
 const swap = (k: number) => `${k}R2 U2 ${k}R2 ${k}Uw2 ${k}R2 ${k}Uw2 U2`;
 /** The 6x6: both pairs of halves at once, so the whole (paired) edge flips / the whole edges swap. Checked in big.test.ts. */
+/**
+ * OLL parity with no turns of the back side (Dan, 2026-12-18: "the move I normally do does not have a turn on the
+ * back side"): the well-known 4x4 one, "x" = tip the whole cube back. On bigger cubes the wide turns get wider:
+ * width w flips the front-top edge's halves at depth w-1 and deeper (5x5 3Rw: outer halves; 6x6 3Rw: the whole edge,
+ * 4Rw: outer halves only; 7x7 4Rw: the whole edge, 5Rw: outer halves). Everything under the top and every middle
+ * stays put; other top pieces may move (the next steps fix those). Checked on our simulator and cubing.js (big.test.ts).
+ */
+/**
+ * Dan's own OLL parity (2026-12-18, from a video he learned it from, in three parts): r' U2 l F2 l' F2 | r2 U2 r U2 r' U2 |
+ * F2 r2 F2, where r and l are the inner slices only (written 2R / 2L here: in cubing.js a lower-case r is a wide turn).
+ * Pure: only the front-top edge's halves at depth k swap, nothing else moves (checked in big.test.ts on 4x4–7x7 and
+ * cubing.js). Depth 2 = the outer halves; on a 6x6/7x7 depth 3 = the halves next to the middle.
+ */
+export const danFlip = (k: number | number[]) => {
+  const ks = Array.isArray(k) ? k : [k], m = (s: string) => ks.map((d) => `${d}${s}`).join(" ");
+  return `${m("R'")} U2 ${m("L")} F2 ${m("L'")} F2 ${m("R2")} U2 ${m("R")} U2 ${m("R'")} U2 F2 ${m("R2")} F2`;
+};
+export const noBackFlip = (w: number) => {
+  const r = w === 2 ? "Rw" : `${w}Rw`, l = w === 2 ? "Lw" : `${w}Lw`;
+  return `${r} U2 x ${r} U2 ${r} U2 ${r}' U2 ${l} U2 ${r}' U2 ${r} U2 ${r}' U2 ${r}'`;
+};
 const FLIP6 = "2R2 3R2 B2 U2 2L 3L U2 2R' 3R' U2 2R 3R U2 F2 2R 3R F2 2L' 3L' B2 2R2 3R2";
 const SWAP6 = "2R2 3R2 U2 2R2 3R2 3Uw2 2R2 3R2 3Uw2 U2";
 /** Back and right edges swapped: PLL parity, then a U-perm turns it into front↔right. Checked in big.test.ts. */
@@ -54,8 +75,8 @@ function edges(N: number): Stage {
   ];
   if (N % 2 === 1) {
     // odd cubes: the last edge can have its two outer halves swapped round
-    cases.push({ id: "l2e-parity", label: "Parity · Last edge flipped", hint: "The last edge's two outer halves are the wrong way round (its middle is fine). Hold it at the front, on top.", algs: [flip(2)] });
-    if (N >= 7) cases.push({ id: "l2e-parity-inner", label: "Parity · Last edge flipped (inner halves)", hint: "As above, but it's the halves next to the middle piece that are swapped. Hold it at the front, on top.", algs: [flip(3)] });
+    cases.push({ id: "l2e-parity", label: "Parity · Last edge flipped", hint: "The last edge's two outer halves are the wrong way round (its middle is fine). Hold it at the front, on top.", algs: [danFlip(2), flip(2), noBackFlip(N === 5 ? 3 : 5)] });
+    if (N >= 7) cases.push({ id: "l2e-parity-inner", label: "Parity · Last edge flipped (inner halves)", hint: "As above, but it's the halves next to the middle piece that are swapped. Hold it at the front, on top.", algs: [danFlip(3), flip(3)] });
   }
   return {
     id: "edges",
@@ -99,11 +120,11 @@ function parity(N: number): Stage {
     {
       id: "oll-parity", label: "OLL parity · One edge flipped",
       hint: "Yellow top: one edge looks flipped — an odd number of yellow edges up, and no 3x3 shape matches. Hold that edge at the front.",
-      algs: N === 4 ? [flip(2), "Rw U2 x Rw U2 Rw U2 Rw' U2 Lw U2 Rw' U2 Rw U2 Rw' U2 Rw'"] : [N === 6 ? FLIP6 : flip(2)],
+      algs: N === 4 ? [danFlip(2), flip(2), noBackFlip(2)] : N === 6 ? [danFlip([2, 3]), FLIP6, noBackFlip(3)] : [danFlip(2), flip(2)],
     },
   ];
-  if (N === 6) cases.push({ id: "oll-parity-outer", label: "Parity · Only the outer halves flipped", hint: "One edge's two outer halves are flipped, but the two in the middle are fine. Hold it at the front.", algs: [flip(2)] });
-  if (N === 6) cases.push({ id: "oll-parity-inner", label: "Parity · OLL parity (inner halves)", hint: "One edge's two middle halves are flipped, but the two outer ones are fine. Hold it at the front.", algs: [flip(3)] });
+  if (N === 6) cases.push({ id: "oll-parity-outer", label: "Parity · Only the outer halves flipped", hint: "One edge's two outer halves are flipped, but the two in the middle are fine. Hold it at the front.", algs: [danFlip(2), flip(2), noBackFlip(4)] });
+  if (N === 6) cases.push({ id: "oll-parity-inner", label: "Parity · OLL parity (inner halves)", hint: "One edge's two middle halves are flipped, but the two outer ones are fine. Hold it at the front.", algs: [danFlip(3), flip(3)] });
   const k = 2;
   cases.push({
       id: "pll-parity", label: "PLL parity · Two edges swapped across",
@@ -152,6 +173,7 @@ function parity(N: number): Stage {
     tips: [
       "If no picture matches: put two wrong edges at the front and back, do PLL parity, then look again (the 3x3 pictures will match then).",
       "One yellow edge flipped on top = OLL parity. Corners done but edges wrong in a way no 3x3 picture shows = PLL parity.",
+      "OLL parity moves: r and l (written 2R and 2L) are only the inner slice next to the outer side, never the outer side itself. The third version (no back turns either) can also swap other top pieces: then just carry on with the 3x3 steps.",
     ],
   };
 }
@@ -224,7 +246,7 @@ export function yau(N: 4 | 5): Puzzle {
     tips: ["All these moves keep the white cross and the middles (checked).", odd ? "The middle piece of each edge decides its colours: pair the outer halves to it." : "Odd one left with its halves flipped? Carry on: it shows up as OLL parity on the yellow top."],
   };
   // the 5x5's last edge can have its outer halves swapped: same moves as Reduction (they keep the cross)
-  if (odd) edges.cases!.push({ id: "l2e-parity", label: "Parity · Last edge flipped", hint: "The last edge's two outer halves are the wrong way round (its middle is fine). Hold it at the front, on top.", algs: [flip(2)] });
+  if (odd) edges.cases!.push({ id: "l2e-parity", label: "Parity · Last edge flipped", hint: "The last edge's two outer halves are the wrong way round (its middle is fine). Hold it at the front, on top.", algs: [danFlip(2), flip(2), noBackFlip(3)] });
   const f2l: Stage = {
     id: "solve3", label: "3x3 stage", title: "Solve it like a 3x3 (cross done)",
     looksLike: "Middles, edges and the white cross done",

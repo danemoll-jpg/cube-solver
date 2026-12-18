@@ -3,7 +3,8 @@
 import { describe, expect, it } from "vitest";
 import { applyAlg, solved } from "../cube/sim";
 import { applyAlgN, caseStateN, changedN, coloursN, FACE_N, faceOfN, kindN, parseAlgN, solvedN } from "../cube/simN";
-import { bigCube } from "./big";
+import { bigCube, danFlip, noBackFlip } from "./big";
+import { chunkLine } from "../ui/chunks";
 
 const cubes = ([4, 5, 6, 7] as const).map(bigCube);
 const stage = (N: number, id: string) => cubes.find((p) => p.size === N)!.stages.find((s) => s.id === id);
@@ -86,4 +87,69 @@ describe("big-cube algs do what the cards say", () => {
         });
     }
   });
+});
+
+// Dan (2026-12-18): "the move I normally do does not have a turn on the back side of the cube".
+describe("OLL parity with no back turns", () => {
+  const WHICH: [number, number, string][] = [[4, 2, "whole edge"], [5, 3, "outer halves"], [6, 3, "whole edge"], [6, 4, "outer halves"], [7, 4, "whole edge"], [7, 5, "outer halves"]];
+  const frontTop = (N: number, alg: string) => [...new Set(changedN(applyAlgN(solvedN(N), alg, N), N).filter((c) => c.pos[1] === N - 1 && c.pos[2] === N - 1 && kindN(c.pos, N) === "edge").map((c) => c.pos[0]))].sort((a, b) => a - b).join();
+  it("no B or F turns; nothing under the top and no middle moves; the same halves of the front edge flip as the old moves", () => {
+    for (const [N, w] of WHICH) {
+      const a = noBackFlip(w);
+      expect(a).not.toMatch(/[BF]/);
+      const ch = changedN(applyAlgN(solvedN(N), a, N), N);
+      expect(ch.filter((c) => c.pos[1] < N - 1), `${N} ${a}`).toEqual([]);
+      expect(ch.filter((c) => kindN(c.pos, N) === "centre"), `${N} ${a}`).toEqual([]);
+    }
+    expect(frontTop(4, noBackFlip(2))).toBe(frontTop(4, "2R2 B2 U2 2L U2 2R' U2 2R U2 F2 2R F2 2L' B2 2R2"));
+    for (const [N, w, what] of WHICH) expect(frontTop(N, noBackFlip(w)), `${N} ${what}`).toBe(what === "whole edge" ? [...Array(N - 2)].map((_, i) => 3 - N + 2 * i).filter((x) => N % 2 === 0 || x !== 0).join() : [3 - N, N - 3].join());
+  });
+  it("cubing.js (the animations) agrees: its wide turns are the same layers, and every middle stays on its side", async () => {
+    const { puzzles } = await import("cubing/puzzles");
+    for (const [N, w] of WHICH) {
+      const a = noBackFlip(w), kp = await puzzles[`${N}x${N}x${N}` as "4x4x4"].kpuzzle(), p = kp.defaultPattern().applyAlg(a);
+      const spelled = a.split(" ").map((t) => { const m = /^(\d*)([RL])w(.?)$/.exec(t); if (!m) return t; return Array.from({ length: parseInt(m[1] || "2") }, (_, i) => (i ? `${i + 1}` : "") + m[2] + m[3]).join(" "); }).join(" ");
+      expect(kp.defaultPattern().applyAlg(spelled).isIdentical(p), `${N} ${a}`).toBe(true);
+      for (const o of Object.keys(p.patternData).filter((o) => o.startsWith("CENTERS"))) {
+        const x = p.patternData[o].pieces, per = x.length / 6;
+        x.forEach((v, i) => expect(Math.floor(v / per), `${N} ${o}`).toBe(Math.floor(i / per)));
+      }
+      for (const o of ["CORNERS", "EDGES"]) expect(p.patternData[o].pieces.filter((v, i) => v !== i).length).toBeGreaterThan(0);
+    }
+  }, 120_000);
+  it("the cards show Dan's move first, then the old moves, then the no-back-turn one", () => {
+    const first = (N: number, st: string, id: string) => stage(N, st)!.cases!.find((c) => c.id === id)!.algs;
+    expect(first(4, "parity", "oll-parity")).toEqual([danFlip(2), expect.stringContaining("B2"), noBackFlip(2)]);
+    expect(first(6, "parity", "oll-parity")[0]).toBe(danFlip([2, 3]));
+    expect(first(6, "parity", "oll-parity-outer")).toEqual([danFlip(2), expect.stringContaining("B2"), noBackFlip(4)]);
+    expect(first(6, "parity", "oll-parity-inner")[0]).toBe(danFlip(3));
+    expect(first(5, "edges", "l2e-parity")).toEqual([danFlip(2), expect.stringContaining("B2"), noBackFlip(3)]);
+    expect(first(7, "edges", "l2e-parity")).toEqual([danFlip(2), expect.stringContaining("B2"), noBackFlip(5)]);
+    expect(first(7, "edges", "l2e-parity-inner")[0]).toBe(danFlip(3));
+  });
+});
+
+// Dan's own move (2026-12-18, three parts from a video): r' U2 l F2 l' F2 | r2 U2 r U2 r' U2 | F2 r2 F2 (r, l = inner slices).
+describe("Dan's OLL parity", () => {
+  it("written as in the video, with r = 2R and l = 2L", () => {
+    expect(danFlip(2)).toBe("2R' U2 2L F2 2L' F2 2R2 U2 2R U2 2R' U2 F2 2R2 F2");
+    expect(chunkLine(danFlip(2))).toBe("Part 1 (r' U2 l F2 l' F2) · Part 2 (r2 U2 r U2 r' U2) · Part 3 (F2 r2 F2)");
+  });
+  it("only the front-top edge's halves swap, nothing else moves; the same as the old moves", () => {
+    const CASES: [number, number | number[]][] = [[4, 2], [5, 2], [6, 2], [6, 3], [6, [2, 3]], [7, 2], [7, 3], [7, [2, 3]]];
+    for (const [N, k] of CASES) {
+      const ch = changedN(applyAlgN(solvedN(N), danFlip(k), N), N), ks = Array.isArray(k) ? k : [k];
+      const xs = ks.flatMap((d) => [N + 1 - 2 * d, 2 * d - N - 1]).sort((a, b) => a - b);
+      expect(ch.length, `${N} ${k}`).toBe(4 * ks.length);
+      expect([...new Set(ch.map((c) => `${c.pos[0]},${c.pos[1]},${c.pos[2]}`))].sort(), `${N} ${k}`).toEqual(xs.map((x) => `${x},${N - 1},${N - 1}`).sort());
+    }
+  });
+  it("cubing.js (the animations) gives exactly the same cube as the old moves", async () => {
+    const { puzzles } = await import("cubing/puzzles");
+    for (const N of [4, 5, 6, 7]) {
+      const kp = await puzzles[`${N}x${N}x${N}` as "4x4x4"].kpuzzle();
+      const old = "2R2 B2 U2 2L U2 2R' U2 2R U2 F2 2R F2 2L' B2 2R2";
+      expect(kp.defaultPattern().applyAlg(danFlip(2)).isIdentical(kp.defaultPattern().applyAlg(old)), `${N}`).toBe(true);
+    }
+  }, 120_000);
 });

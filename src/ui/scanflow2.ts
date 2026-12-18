@@ -343,11 +343,12 @@ function noteForN(f: FoundN, r: ReadingN): Note {
       const two = f.caseId === "oll-parity" ? "one top edge is flipped" : "two top edges are swapped";
       // which way to turn the top first: only known for the case's first moves
       if (f.turn) {
-        const alg = findPuzzle(P.pid)!.stages.find((x) => x.id === "parity")!.cases!.find((c) => c.id === f.caseId)!.algs[0];
+        // (every version of these flips or swaps the same front pieces, so the same first turn of the top)
+        const algs = findPuzzle(P.pid)!.stages.find((x) => x.id === "parity")!.cases!.find((c) => c.id === f.caseId)!.algs;
         return {
           text: `From your scan: <b>${f.caseId === "oll-parity" ? "OLL" : "PLL"} parity</b> — ${two}, which can't happen on a 3x3. Hold the cube with <b>green facing you</b> and yellow on top. Your top looks like this (edges drawn as one piece):`,
           extra: pic,
-          turns: { [alg]: f.turn },
+          turns: Object.fromEntries(algs.map((a) => [a, f.turn!])),
           pics: Object.fromEntries(["", f.turn.pre].map((u) => [u, llSvg(u ? applyAlg(f.cube, u) : f.cube, 3, "full", 96)])),
         };
       }

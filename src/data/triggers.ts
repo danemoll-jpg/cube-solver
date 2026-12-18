@@ -30,6 +30,18 @@ export const TRIGGERS: Trigger[] = [
   { name: "PLL parity", moves: "2R2 U2 2R2 2Uw2 2R2 2Uw2 U2" },
   { name: "PLL parity", moves: "2R2 U2 2R2 2Uw2 2R2 2Uw2" }, // when the next U2 cancels its last one
   { name: "OLL parity", moves: "2R2 B2 U2 2L U2 2R' U2 2R U2 F2 2R F2 2L' B2 2R2" },
+  // Dan's OLL parity in the three parts of the video he learned it from (r, l = inner slices only = 2R, 2L)
+  { name: "Part 1 (r' U2 l F2 l' F2)", moves: "2R' U2 2L F2 2L' F2" },
+  { name: "Part 2 (r2 U2 r U2 r' U2)", moves: "2R2 U2 2R U2 2R' U2" },
+  { name: "Part 3 (F2 r2 F2)", moves: "F2 2R2 F2" },
+  { name: "Part 1 (r' U2 l F2 l' F2, the slices next to the middle)", moves: "3R' U2 3L F2 3L' F2" },
+  { name: "Part 2 (r2 U2 r U2 r' U2)", moves: "3R2 U2 3R U2 3R' U2" },
+  { name: "Part 3 (F2 r2 F2)", moves: "F2 3R2 F2" },
+  { name: "Part 1 (r' U2 l F2 l' F2, both inner slices)", moves: "2R' 3R' U2 2L 3L F2 2L' 3L' F2" },
+  { name: "Part 2 (r2 U2 r U2 r' U2)", moves: "2R2 3R2 U2 2R 3R U2 2R' 3R' U2" },
+  { name: "Part 3 (F2 r2 F2)", moves: "F2 2R2 3R2 F2" },
+  // a whole-cube turn inside a move list (OLL parity with no back turns): the cube turns like R, so the top goes away
+  { name: "Tip the whole cube back (top away from you)", moves: "x" },
   // NOT SURE these are standard names (used by some tutorials, not all):
   { name: "Fat sexy move", moves: "r U R' U'" }, // also called "wide sexy"
   { name: "Fat sledgehammer", moves: "r' F R F'" }, // name unsure
