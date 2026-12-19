@@ -108,4 +108,33 @@ export function shapeOf(s: Sq1, layer: "top" | "bottom"): string {
 }
 
 /** Same pieces in the same places (the middle layer too). */
+/**
+ * Corners into place, one layer (Dan, 2026-12-19: "adj" or "diag"): "solved" = the corners are in order (maybe
+ * turned), "adj" = two side-by-side corners need to swap (two matching corners on one side = the "headlights"),
+ * "diag" = two corners across need to swap. Only the corners' order round the layer counts.
+ */
+function cornerRing(s: Sq1, layer: "top" | "bottom") {
+  const ws = layer === "top" ? [...Array(12).keys()] : [...Array(12).keys()].map((i) => i + 12);
+  const at: number[] = [], wedge: number[] = [];
+  for (const w of ws) { const c = s.w[w]; if (isCorner(c) && !(c & 1)) { at.push(c >> 1); wedge.push(w); } }
+  return { at, wedge };
+}
+const inOrder = (a: number[]) => a.every((p, i) => ((a[(i + 1) % 4] - p + 4) % 4) === 1);
+export function cpKind(s: Sq1, layer: "top" | "bottom"): "solved" | "adj" | "diag" {
+  const { at } = cornerRing(s, layer);
+  if (at.length !== 4) throw new Error("not a cube shape with four corners");
+  if (inOrder(at.map((c) => c % 4))) return "solved";
+  return cpSwap(s, layer)![2] ? "adj" : "diag";
+}
+/** The two corners (their first wedges) whose swap puts the layer's corners in order; [w1, w2, side by side?]. */
+export function cpSwap(s: Sq1, layer: "top" | "bottom"): [number, number, boolean] | null {
+  const { at, wedge } = cornerRing(s, layer), a = at.map((c) => c % 4);
+  if (a.length !== 4 || inOrder(a)) return null;
+  // prefer a side-by-side swap (adj); a layer needs one only if no such swap works
+  for (const [i, j] of [[0, 1], [1, 2], [2, 3], [3, 0], [0, 2], [1, 3]]) {
+    const b = [...a]; [b[i], b[j]] = [b[j], b[i]];
+    if (inOrder(b)) return [wedge[i], wedge[j], (j - i + 4) % 4 !== 2];
+  }
+  return null;
+}
 export const sameSq1 = (a: Sq1, b: Sq1) => a.mid === b.mid && a.w.every((x, i) => x === b.w[i]);

@@ -41,7 +41,7 @@ const SHAPED: Record<string, () => flowX.ScanDef> = {
 
 registerSW({ immediate: true });
 /** Shown on the home screen; bump it with every build Dan should check. */
-const VERSION = "6.8";
+const VERSION = "6.9";
 
 const app = document.getElementById("app")!;
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
@@ -115,7 +115,7 @@ function home() {
   ).join("");
   const later = LATER.map((l) => `<div class="tile off" aria-disabled="true">${laterIcon(l.icon)}<span>${esc(l.name)}</span><small>later</small></div>`).join("");
   return `${header(APP_NAME)}
-    <main><p class="lead">Which kind of puzzle are you solving?</p><div class="tiles">${groups}${later}</div><p class="version">Version ${VERSION} — new: big-cube OLL parity with no back turns</p></main>`;
+    <main><p class="lead">Which kind of puzzle are you solving?</p><div class="tiles">${groups}${later}</div><p class="version">Version ${VERSION} — new: Square-1 corners as adj / diag</p></main>`;
 }
 
 function groupScreen(id: string) {
@@ -205,7 +205,8 @@ function parityExtras(p: Puzzle, st: Stage): string {
 function caseGrid(p: Puzzle, st: Stage, cases: AlgCase[], route: string, back: string) {
   const turn = st.ask ? st.ask : st.caseView === "ll" ? "Turn the top until one of these matches, then tap it." : "Hold the empty gap at the front, on the right. Turn the top until one of these matches, then tap it.";
   const tiles = cases
-    .map((c) => `<a class="case" href="#/${p.id}/${st.id}/c/${c.id}">${casePic(p, st, c, 104)}<small>${esc(c.label)}</small></a>`)
+    // a label with a line break (Square-1 corners: "adj" over "diag" = top layer over bottom) is shown big, stacked
+    .map((c) => `<a class="case" href="#/${p.id}/${st.id}/c/${c.id}">${casePic(p, st, c, 104)}${c.label.includes("\n") ? `<span class="stack">${esc(c.label.split(" · ").pop()!)}</span>` : `<small>${esc(c.label)}</small>`}</a>`)
     .join("");
   const tips = st.tips && cases === st.cases ? `<details class="tips-box"><summary>Tips</summary><ul class="tips">${st.tips.map((t) => `<li>${esc(t)}</li>`).join("")}</ul></details>` : "";
   return `${header(st.title, back, route)}<main>${pinnedBanner(route)}<p class="lead">${esc(turn)}</p><div class="cases${minx(p) || sq1(p) ? " wide" : ""}">${tiles}</div>${parityExtras(p, st)}${tips}</main>`;

@@ -143,7 +143,9 @@ main.smart .btn.big { margin: 10px 0; }
 .smartbar .strip-links { flex-basis: 100%; font-size: 13px; color: var(--muted); }
 .smartbar .strip-links a, .smartbar .strip-links .linkish { color: var(--accent); text-decoration: underline; }
 /* case names and named chunks of moves (Dan, 2026-12-10) */
-.case-name { font-size: 22px; font-weight: 700; margin: 0 0 4px; }
+.case-name { font-size: 22px; font-weight: 700; margin: 0 0 4px; white-space: pre-line; }
+.case .stack { white-space: pre-line; font-size: 22px; font-weight: 700; line-height: 1.15; text-align: center; }
+.cases .case svg.sq1-stack { width: auto; height: 150px; }
 .chunks { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 14px; }
 .chunk { display: flex; flex-direction: column; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 8px 12px; font-size: 17px; }
 .chunk b.plain { font-weight: 500; color: var(--muted); }
@@ -203,3 +205,4 @@ p.small { font-size: 14px; color: var(--muted); }
 .found.turns { flex-direction: column; align-items: stretch; gap: 8px; }
 .turn-row { display: flex; gap: 14px; align-items: center; justify-content: center; font-size: 26px; }
 .found.turns .first { text-align: center; font-size: 17px; }
+.case-head svg.sq1-stack { width: auto; height: 190px; }

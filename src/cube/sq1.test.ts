@@ -35,3 +35,19 @@ describe("square-1 simulator", () => {
     expect(() => applySq1(solvedSq1(), "(0,1) /")).toThrow();
   });
 });
+
+// Dan (2026-12-19): corners into place labelled "adj" / "diag" / "done", top layer on the first line.
+describe("Square-1 corners-into-place labels", () => {
+  it("each card's two lines are what its picture's top and bottom layers really are", async () => {
+    const { square1 } = await import("../data/sq1");
+    const { caseStateSq1, cpKind } = await import("./sq1");
+    const st = square1.stages.find((s) => s.id === "cp")!;
+    const word = { solved: "done", adj: "adj", diag: "diag" };
+    expect(st.cases!.map((c) => c.label.split(" · ")[1].replace("\n", "/"))).toEqual(["adj/adj", "adj/diag", "diag/adj", "diag/diag", "adj/done", "done/adj", "diag/done", "done/diag"]);
+    for (const c of st.cases!) {
+      const s = caseStateSq1(c.algs[0]);
+      expect(`${word[cpKind(s, "top")]}\n${word[cpKind(s, "bottom")]}`, c.id).toBe(c.label.split(" · ")[1]);
+      expect(c.label + (c.hint ?? "")).not.toMatch(/headlight/i);
+    }
+  });
+});
